@@ -451,7 +451,7 @@ export function check() {
     const { parts, problems } = look(a), rec = state.agents[a.id];
     if (!rec && !parts.mcp) continue;
     let older = null;
-    for (const p of PARTS) if (rec?.parts?.[p] && !parts[p]) problems.push(`${a.name} lost ${WHAT[p]}. Run \`memtry connect ${a.id}\` to put it back.`);
+    for (const p of PARTS) if (rec?.parts?.[p] && !parts[p]) problems.push(p === 'hooks' ? `${a.name} does not have every hook of this Memtry. Run \`memtry connect ${a.id}\` to add what is missing.` : `${a.name} lost ${WHAT[p]}. Run \`memtry connect ${a.id}\` to put it back.`);
     try {
       const p = prepare(a, state);
       const changed = [...p.files.values()].filter((f) => f.text !== f.orig);

@@ -28,7 +28,7 @@ export const safe = (s) => maskAll(String(s).replace(/(\b[a-z][a-z0-9+.-]*:\/\/)
 const remoteOf = (common) => { const l = [...readSome(path.join(common, 'config')).matchAll(/^\s*\[remote "(.+)"\]([^[]*)/gm)].map((m) => [m[1], /^\s*url\s*=\s*(.+)$/m.exec(m[2])?.[1] ?? '']); return remoteKey(((l.find(([n]) => n === 'origin') ?? l[0])?.[1] ?? '').replace(/^["']|["']$/g, '')); };
 
 /** The folders that hold code, one per git repository, the newest worktree of each. A folder that is no repository may hold some. */
-async function places(paths) {
+export async function places(paths) {
   const found = new Map(), loose = [], git = await hasGit();
   const take = (dir) => { const d = gitDirs(dir); if (!d) return false; const k = real(d.common); if (!found.has(k)) found.set(k, dir); return true; };
   for (const p of uniq(paths.filter(isDir).map(real))) {

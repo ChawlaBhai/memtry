@@ -35,9 +35,9 @@ const same = (a, b) => {
 async function modules() {
   const [store, recall, remember, history, text] = await Promise.all(['./store.mjs', './recall.mjs', './remember.mjs', './history.mjs', './text.mjs'].map((f) => import(f)));
   // The brain still opens if the part that talks to agents cannot load.
-  const [connect, now, receipts, repeated, mcp, brief] = await Promise.all([['./connect/index.mjs', { agents: () => [] }], ['./now.mjs', { desk: () => [], now: () => null }], ['./receipts.mjs', { receipts: () => [] }], ['./repeated.mjs', { repeated: () => [] }], ['./mcp.mjs', null], ['./brief.mjs', null]]
+  const [connect, now, receipts, repeated, mcp, brief, onboard, reading, newcomers] = await Promise.all([['./connect/index.mjs', { agents: () => [] }], ['./now.mjs', { desk: () => [], now: () => null }], ['./receipts.mjs', { receipts: () => [] }], ['./repeated.mjs', { repeated: () => [] }], ['./mcp.mjs', null], ['./brief.mjs', null], ['./onboard.mjs', { progress: () => null }], ['./reading.mjs', { coverage: () => null }], ['./newcomers.mjs', { newcomers: () => [] }]]
     .map(([f, none]) => import(f).catch(() => none)));
-  return { store, recall, remember, history, connect, text, now, receipts, repeated, mcp, brief };
+  return { store, recall, remember, history, connect, text, now, receipts, repeated, mcp, brief, onboard, reading, newcomers };
 }
 
 // ---------- shaping ----------
@@ -209,6 +209,8 @@ export async function serve({ port = 4517, mods, idle = 30 * 60_000, control = '
     events.sort((a, b) => (a.at < b.at ? 1 : -1));
     return { events: events.slice(0, 14), today: { ...today, agents: [...busy].filter((a) => a && a !== 'you') } };
   };
+  /** Onboarding as it goes, or null when it never began or is through. */
+  const reading = async () => { try { const p = await M.onboard?.progress(); return p && (p.stage !== 'done' || p.now.length || p.files > p.read) ? p : null; } catch { return null; } };
   // -- other devices: the same few moves for the page and for the terminal
   const need = () => { if (!L) throw oops(409, 'This view cannot be opened to other devices.'); return L; };
   const dropStreams = (id) => { for (const [r, me] of streams) if (me.device && (id === 'all' || me.device.id === id)) { try { r.write(`data: ${JSON.stringify({ type: 'bye' })}\n\n`); } catch { /* it had gone */ } r.end(); } };
@@ -230,7 +232,7 @@ export async function serve({ port = 4517, mods, idle = 30 * 60_000, control = '
   const uses = async () => ((await M.store.traces('recalls')) || []).filter((u) => u.agent !== 'dashboard').map((u) => ({ type: 'recall', at: u.at, agent: u.agent, repo: u.repo, n: (u.ids || []).length, tokens: u.tokens || 0, ms: u.ms, event: u.event, opening: u.event === 'opening' }));
   const batons = () => { try { return fs.readdirSync(path.join(M.store.home(), 'state', 'now')).slice(0, 200).map((d) => `state/now/${d}`); } catch { return []; } };
   /** Changes when another program has written; cheap enough to ask every second. */
-  const mark = () => { if (!M.store.home) return NaN; return [...batons(), 'state/recalls.jsonl', 'history/log.jsonl'].map((f) => { try { const x = fs.statSync(path.join(M.store.home(), f)); return `${x.size}:${x.mtimeMs}`; } catch { return ''; } }).join('|'); };
+  const mark = () => { if (!M.store.home) return NaN; return [...batons(), 'state/recalls.jsonl', 'history/log.jsonl', 'queue.jsonl', 'state/onboarding.json', 'state/reading.json'].map((f) => { try { const x = fs.statSync(path.join(M.store.home(), f)); return `${x.size}:${x.mtimeMs}`; } catch { return ''; } }).join('|'); };
 
   const api = {
     async 'GET map'() {
@@ -283,10 +285,14 @@ export async function serve({ port = 4517, mods, idle = 30 * 60_000, control = '
       try { changelog = await M.store.readDoc(slug, 'changelog.md') || ''; } catch { /* none yet */ }
       // The playbook goes where the notes of the repo go. Only the owner's own page makes the program look at the project again.
       let playbook = null; try { playbook = await M.brief?.page(slug, { fresh: !this?.device }) ?? null; } catch { /* the notes are still there */ }
-      return { ...r, playbook, changelog: String(changelog).slice(0, 200_000), versions: await versions(slug) };
+      let papers = null; try { const c = await M.reading?.coverage(slug); if (c) papers = { files: c.files, read: c.read, skipped: c.skipped, waiting: c.waiting + c.later, changed: c.changed, words: c.wordsRead, at: c.at, ...(this?.device ? {} : { list: c.list.slice(0, 400), left: c.left }) }; } catch { /* never read */ }
+      return { ...r, playbook, papers, changelog: String(changelog).slice(0, 200_000), versions: await versions(slug) };
     },
     /** What goes into the brain and what comes out of it, newest first, with the words. */
-    async 'GET trail'(q) { return { ...await trail(q.get('repo') || undefined), versions: await versions() }; },
+    async 'GET trail'(q) { return { ...await trail(q.get('repo') || undefined), versions: await versions(), reading: q.get('repo') ? null : await reading() }; },
+    /** Agents that came onto this computer after Memtry, until the person was told here. */
+    async 'GET newcomers'() { return { agents: (await M.newcomers?.newcomers('view') ?? []).map(({ id, name }) => ({ id, name })) }; },
+    async 'POST newcomers'(b) { M.newcomers?.told([].concat(b.ids ?? []).map(String).filter((x) => /^[a-z-]{2,20}$/.test(x)).slice(0, 20), 'view'); return { ok: true }; },
     /** Every wording one note has had. */
     async 'GET note/:'(q, id) { return { id, versions: (await M.history.noteVersions?.(id)) || [] }; },
     async 'GET doc/:/:'(q, slug, name) {
@@ -406,13 +412,14 @@ export async function serve({ port = 4517, mods, idle = 30 * 60_000, control = '
   // -- live events: what other programs did, noticed by looking at the brain's own log once a second --
   const send = (e, only) => { const s = `data: ${JSON.stringify(e)}\n\n`; for (const [r, me] of streams) if (!only || me.role === only) r.write(s); };
   async function startWatch() {
-    let seen = (await uses()).length, top = await lastCommit().catch(() => null), busy = false, beat = 0, was = mark();
+    let seen = (await uses()).length, top = await lastCommit().catch(() => null), busy = false, beat = 0, was = mark(), far = 0;
     if (!streams.size) return;
     watch = setInterval(async () => {
       if (busy) return; busy = true;
       try {
         if (++beat % 20 === 0) for (const r of streams.keys()) r.write(': still here\n\n');
         const is = mark(); if (is === was) return; was = is; send({ type: 'desk' });
+        const p = await reading(), step = p ? p.read : 0; if (p?.now[0] && step > far) send({ type: 'reading', agent: p.now[0].by, repo: p.now[0].slug, n: step - far }); far = step;
         const u = await uses();
         if (u.length < seen) seen = 0;
         for (const e of u.slice(Math.max(seen, u.length - 12))) if (e.n) send(e);

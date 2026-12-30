@@ -34,7 +34,7 @@ test('ChatGPT zip: my words only, sorted to projects, masked, once', async () =>
   const f = put(h('export.zip'), zip({ 'user.json': '{}', 'conversations.json': JSON.stringify(gpt, null, 1) }));
   const r = await importFile(f);
   assert.deepEqual([r.kind, r.chats, r.messages], ['chats', 2, 3]); assert.deepEqual(r.repos.sort(), ['kite', 'you']); assert.equal(r.queued, 2);
-  const texts = [O.next({ by: 'a' }).text, O.next({ by: 'a' }).text].join('\n');
+  const texts = [(await O.next({ by: 'a' })).text, (await O.next({ by: 'a' })).text].join('\n');
   assert.ok(!texts.includes(KEY) && !texts.includes('ASSISTANT WORDS') && texts.includes('hate surprises'));
   assert.equal((await importFile(f)).queued, 0);
   assert.equal((await importFile(put(h('stored.zip'), zip({ 'a/conversations.json': JSON.stringify(gpt) }, 0)))).chats, 2);

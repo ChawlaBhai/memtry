@@ -1,22 +1,63 @@
-# Memtry
+<h1 align="center">Memtry</h1>
+<p align="center"><b>Tell one agent. They all know.</b><br>One brain on your own computer, shared by Claude Code, Codex, Cursor, Gemini CLI and nine more.</p>
+<p align="center"><a href="https://memtry.vercel.app">Website</a> · <a href="https://memtry.vercel.app/docs">Docs</a> · <a href="https://memtry.vercel.app/changelog">Changelog</a> · <a href="#keep-it-safe">Keep it safe</a> · <a href="LICENSE">Apache 2.0</a></p>
 
-**Tell one agent. They all know.**
+<img src="https://memtry.vercel.app/desk.jpg" alt="The Memtry view in a browser: projects around one brain, and what each agent just saved or looked up">
 
-Memtry is one brain on your computer that every AI agent shares: who you are, how you like things done, what each project is, what you decided and why, and where things are. Free, local, plain text.
+You explain your project to Claude Code on Monday. On Tuesday Codex asks you the same things. On Wednesday a fresh chat deploys from the wrong folder, because the one that knew better is closed.
+
+Memtry ends that. It teaches itself your projects once, hands every agent the few notes that fit the task, and writes down what they learn.
 
 ```
 npx https://memtry.vercel.app/get
 ```
 
-You need Node 20 or newer. Supported: macOS and Linux. Windows is not tested yet. Setup finds your agents and you pick which ones to connect. If you say yes, it also looks through your old chats, finds your projects and shows you the rules and decisions it heard, one yes each. That gives the brain plain facts. Then type `/memtry-onboarding` in a connected agent: it reads the best of your old chats and writes down the decisions, the reasons and how you like things.
+Node 20 or newer. Built and tested on macOS; it is made to run on Linux too, so tell us if it doesn't. Windows is not tested yet.
 
-Stop whenever you like. Running it again offers what is left. To type just `memtry`, install it once with `npm install -g https://memtry.vercel.app/get`; the commands below are written that way.
+It finds your agents and asks before it connects each one. Then open any of them and work: the first one offers to learn your projects.
+
+## What changes for you
+
+| Without it | With it |
+|---|---|
+| Every new chat starts from zero | It starts with your rules, the decisions that fit, and where the work stands |
+| "Which folder? How do I deploy? May I touch this?" | One page per project answers it: commands, what is live, what to leave alone |
+| You correct the same mistake in every tool | You correct it once. The next agent, in another tool, has the note |
+| An agent undoes a decision it never heard of | The decision is there with its reason and its date |
+| What you decided is lost in a closed chat | It is a line in a text file that you can read, change and undo |
+
+Half a task in Claude Code, limit reached? Open Codex in the same folder and say "continue". It sees what was asked last, what is not committed yet, and how far the work got.
+
+## Why you can trust it with this
+
+- **It asks before it reads.** You see the list of folders and chats first, and strike out what you like. `.env` files, keys, mail and photos are never opened.
+- **It lives in a folder on your computer.** Plain Markdown in `~/.memtry`. No account, no server, no tracking. Your agents still send what they read to their own AI company, as they always did.
+- **Every note says who said it:** you, a file, or an agent's guess. A guess waits for your yes.
+- **It tells you what it does not know.** `memtry check` lists what an agent would still have to ask.
+- **Everything can be undone,** one note or a whole project. `memtry uninstall` puts your agents' settings back.
+- **You can read all of it.** Plain Node.js, no packages, no build step, more than 300 tests.
+
+## Teaching it once
+
+This is the one long talk, so that you don't have it again with every new agent. The first agent you open after setup offers it by itself. Say yes, or type `/memtry-onboarding` whenever it suits you. Stop whenever you like: any agent carries on where the last one stopped.
+
+1. **Your yes comes first.** The agent names the folders and old chats it would read, and what is never opened: `.env` files, keys, password files, mail, photos, the code of others. Strike out what you like. Without a yes nothing is read.
+2. **Five short questions:** who you are, how you like agents to work, what matters now, what they must never do, what to leave out. Skip any.
+3. **It reads the documents of your projects,** the most important and most recent first: README, docs, plans, decisions, runbooks, the notes for agents, and what the code shows that no paper says. It says before it begins how many words and roughly how many tokens that is, and you choose: the five that matter now, all, or the ones you name. Of a very large project it takes the 40,000 words that matter most and names the rest, unless you say "in full".
+4. **It asks you at most seven more questions,** made from what it found: papers that disagree, what nobody wrote down. Then it looks once more for what is still missing, and tells you plainly what it still does not know.
+
+What was read is kept per file: read, skipped and why, or left out and why (`memtry onboarding kite`). A paper that changes later comes back alone. The first screen of the view shows which project is being read. Your agent reads with the AI company you use it with, as always; Memtry itself sends nothing anywhere.
+
+A brain is only as good as the reading: an agent can still misread a paper or miss something. Every note says where it came from, and you can correct or undo each one.
 
 ## What happens after that
 
 - **Before a task** your agent gets the few notes that fit it. Most prompts get none.
 - **While it works** it can ask the brain, and it saves your rules, decisions and corrections as you say them.
+- **When real work ends and nothing was saved,** Memtry reminds the agent once, quietly: files changed, a commit or deploy ran, or you corrected something. At most once for the same work, never on small talk. `memtry nudge off` stops it. It works where an agent lets a hook speak at the end of a turn: Claude Code, Codex, Gemini CLI, Cursor, GitHub Copilot and Antigravity. The others only have their instructions.
+- **A document that was changed while working** waits to be read again.
 - **When two notes disagree** the agent asks you which one is right.
+- **A new agent on your computer** is named once, in the view and to the agent you work with, with the command that connects it. Nothing is connected without your yes; `memtry connect --future` says yes for later ones too.
 - **Nothing is lost.** Every change has a name, a date and an undo: `memtry log`, `memtry undo`.
 
 ## How each agent recalls

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const BIN = fileURLToPath(new URL('../../bin/memtry.mjs', import.meta.url));
 const TTY = 'data:text/javascript,' + encodeURIComponent('process.stdin.isTTY = process.stdout.isTTY = true; process.stdout.columns = 100;');
-const ASKS = /(?:\[Y\/n[^\]\n]*\]|\[y\/N\]|to skip:|for later:|words:|is right:|type delete:) $/;
+const ASKS = /(?:\[Y\/n[^\]\n]*\]|\[y\/N\]|to skip:|for later:|words:|is right:|type delete:|\n  >) $/;
 
 /** → {rc, out, asked} ; `answers` are typed in order, CTRL_C stops. More questions than answers: the input ends. */
 export const CTRL_C = '\x03';

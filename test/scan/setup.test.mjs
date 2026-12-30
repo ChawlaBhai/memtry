@@ -12,6 +12,8 @@ const esc = RUN.replace(/[.?*+^$()|[\]\\]/g, '\\$&');
 
 const BASE = tempHome(), BIN = fileURLToPath(new URL('../../bin/memtry.mjs', import.meta.url));
 let k = 0;
+const SKIP = ['', '', '', '', '']; // the five questions
+const LATER = ''; // connect agents that come later by themselves? Enter means no
 function person({ chats = true } = {}) {
   const home = path.join(BASE, `p${++k}`), h = (...p) => path.join(home, ...p), env = { HOME: home, USERPROFILE: home, MEMTRY_HOME: h('.memtry') };
   put(h('.claude/settings.json'), '{}\n'); put(h('.cursor/mcp.json'), '{}\n'); put(h('.kiro/settings/mcp.json'), '{}\n');
@@ -32,7 +34,7 @@ test('pick some agents, say no to the chats, come back for the rest', async () =
   assert.equal(a.rc, 0, a.out); assert.match(a.out, /numbers from 1 to 3/); assert.match(a.out, /Not connected: Cursor\. Any time: .*(?:memtry|get) connect cursor/);
   assert.ok(p.has('.claude.json') && p.has('.kiro/settings/mcp.json') && !p.has('.cursor/mcp.json'));
   const skip = await p.run([], ['']); assert.match(skip.out, /Not done yet: connect Cursor, and find your projects in 3 old chats/); assert.equal(skip.asked, 1);
-  const b = await p.run([], ['y', 'y', 'y', 'y', 'n', 'n', 'y', '']);
+  const b = await p.run([], ['y', 'y', 'y', ...SKIP, 'y', 'n', 'n', 'y', '']);
   assert.match(b.out, /Cursor is connected/); assert.match(b.out, /1 project, /); assert.ok(p.has('.cursor/mcp.json'));
   assert.match(b.out, /Your agent does the rest:.*type \/memtry-onboarding/);
   assert.doesNotMatch((await p.run([], [])).out, /Not done yet/);
@@ -42,17 +44,25 @@ test('Ctrl+C says what is done, and the next run goes on from there', async () =
   const p = person();
   const a = await p.run([], [CTRL_C]); assert.equal(a.rc, 130); assert.match(a.out, /Stopped\. Nothing was changed\./); assert.ok(!p.has('.claude.json'));
   const b = await p.run([], ['1', CTRL_C]); assert.equal(b.rc, 130); assert.match(b.out, /Done so far: Claude Code is connected\. Run .*(?:memtry|get) again for the rest/); assert.ok(p.has('.claude.json'));
-  const c = await p.run([], ['n', 'y', 'y', 'n', CTRL_C]); assert.match(c.out, /Connected already: Claude Code/); assert.match(c.out, /Done so far: 1 project from your chats/);
+  const c = await p.run([], ['n', 'y', ...SKIP, 'y', 'n', CTRL_C]); assert.match(c.out, /Connected already: Claude Code/); assert.match(c.out, /Done so far: 1 project from your chats/);
   assert.match(p.m('inbox').out, /pnpm|Postgres|15 January/);
 });
 
 test('the first scan offers what the person laid down, and a yes makes it known', async () => {
   const p = person();
-  const a = await p.run(['setup', '--agents', 'claude'], ['', '', '', 'n', 'y', 'y', 'y']);
+  const a = await p.run(['setup', '--agents', 'claude'], ['', LATER, '', ...SKIP, '', 'n', 'y', 'y', 'y']);
   for (const t of ['Always use pnpm', 'We decided to use Postgres', 'The launch is on 15 January 2027']) assert.ok(a.out.includes(t), t);
   assert.doesNotMatch(a.out, /Make the header sticky"?\s.*Save it/); assert.equal((a.out.match(/ {2}Saved\./g) ?? []).length, 3, a.out);
   const s = p.m('show', 'kestrel').out; assert.match(s, /never npm/); assert.match(s, /Postgres/); assert.match(s, /15 January/);
   const q = person(); assert.match(q.m('--yes').out, /3 things you laid down in old chats wait for your yes: .*(?:memtry|get) inbox/);
+});
+
+test('without an agent the terminal asks the same five questions, before it reads', async () => {
+  const p = person(); put(p.h('work/secret-client/README.md'), '# Client\n\nPrivate.\n'); put(p.h('work/secret-client/package.json'), '{"name":"secret-client"}');
+  const a = await p.run(['setup', '--agents', 'claude'], ['', LATER, '', 'Noor builds booking apps.', 'Short answers.', '', 'Never deploy without asking Noor.', 'the folder ~/work/secret-client', '', 'n', '', '', '']);
+  assert.match(a.out, /What is never opened: \.env/); assert.ok(a.out.indexOf('Five short questions') < a.out.indexOf('Read 3 chats'), a.out); assert.match(a.out, /~\/work/);
+  const you = p.m('show', 'you').out; assert.match(you, /Noor builds booking apps/); assert.match(you, /Never deploy without asking/); assert.doesNotMatch(you, /secret-client/); assert.doesNotMatch(p.m('repos').out, /secret/i);
+  assert.match(p.m('onboarding').out, /Nothing was read yet: type \/memtry-onboarding/); assert.doesNotMatch(p.m('scan', '--yes').out, /Five short/);
 });
 
 test('inbox: only a real answer counts', async () => {

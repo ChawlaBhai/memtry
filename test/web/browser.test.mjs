@@ -99,4 +99,24 @@ else {
       }
     } finally { await end(); }
   });
+
+  test('onboarding shows as it happens, and a project lists its documents', async () => {
+    const f = fake(), name = 'Mitti <b>x</b>', it = { slug: 'mitti', name }; let told = null;
+    f.onboard = { progress: () => ({ stage: 'read', scan: null, projects: [{ ...it, files: 12, read: 5, skipped: 1, words: 900, changed: 0, saved: 7, open: true }], now: [{ ...it, by: 'claude', what: 'papers' }], packets: { waiting: 2, taken: 1 }, files: 12, read: 6, saved: 7 }) };
+    f.reading = { coverage: () => ({ files: 2, read: 1, skipped: 0, waiting: 1, changed: 1, wordsRead: 10, at: '', list: [{ rel: 'docs/<i>plan</i>.md', state: 'waiting', changed: true, words: 4 }, { rel: 'README.md', state: 'read', at: new Date().toISOString(), by: 'claude', words: 6 }], left: [{ path: 'third_party', n: 3, why: 'code of others' }] }) };
+    f.newcomers = { newcomers: () => (told ? [] : [{ id: 'zed', name: 'Zed' }]), told: (ids) => { told = ids; } };
+    const { s, p, O, end, errors } = await start({}, f), bad = []; p.on('console', (m) => { if (m.type() === 'error') bad.push(m.text()); });
+    try {
+      await p.goto(s.url); await p.getByText('Zed is new on this computer').waitFor(); assert.deepEqual(told, ['zed']);
+      for (const width of [1280, 360]) {
+        await p.setViewportSize({ width, height: 800 }); await p.goto(O + '/#/'); await p.locator('.reading .rnote').waitFor(); await wait(900);
+        assert.match(await p.locator('.reading').innerText(), /Reading Mitti <b>x<\/b>: 6 of 12 documents[\s\S]*7 notes written/);
+        const half = await p.evaluate(() => document.querySelector('.rbar i').getBoundingClientRect().width / document.querySelector('.rbar').getBoundingClientRect().width); assert.ok(Math.abs(half - 0.5) < 0.05, String(half));
+        assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        await p.goto(O + '/#/repo/mitti'); await p.locator('.papers summary').click(); const t = await p.locator('.papers').innerText();
+        assert.match(t, /1 of 2 documents read, 1 changed since/); assert.match(t, /docs\/<i>plan<\/i>\.md/); assert.match(t, /third_party \(3\)[\s\S]*left out: code of others/); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      }
+      assert.deepEqual(errors, []); assert.deepEqual(bad, []);
+    } finally { await end(); }
+  });
 }

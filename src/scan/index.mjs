@@ -17,8 +17,12 @@ export const sources = () => listSources();
 const DAY = 864e5;
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
-/** @param {{sources?:string[], onProgress?:(p:object)=>void, now?:number}} [opts] */
-export async function scan({ sources: only, onProgress = () => {}, now = Date.now(), mask = maskAll } = {}) {
+/**
+ * folders: where the person said projects are, looked through for ones no chat speaks of. skip: folders that must not be looked at.
+ * hush: is this message about something the person wants left out?
+ * @param {{sources?:string[], onProgress?:(p:object)=>void, now?:number, folders?:string[], skip?:(p:string)=>boolean, hush?:(t:string)=>boolean}} [opts]
+ */
+export async function scan({ sources: only, onProgress = () => {}, now = Date.now(), mask = maskAll, folders = [], skip = null, hush = null } = {}) {
   const started = Date.now();
   const wanted = listSources().filter((s) => s.found && (!only || only.includes(s.id)));
   const total = wanted.reduce((n, s) => n + s.bytes, 0);
@@ -29,6 +33,8 @@ export async function scan({ sources: only, onProgress = () => {}, now = Date.no
     const copies = new Set();
     const r = await readSource(s.id, {
       emit: (c) => {
+        if (skip && c.cwd && skip(c.cwd)) return;
+        if (skip || hush) { c.msgs = c.msgs.filter((x) => !(skip && x.cwd && skip(x.cwd)) && !hush?.(x.text)); if (!c.msgs.length) return; if (hush?.(c.title ?? '')) c.title = ''; }
         // A chat that was split or continued elsewhere carries copies of what was said before. They count as evidence once.
         for (const x of c.msgs) if (x.text.length > 40) { if (copies.has(x.text)) x.again = true; else copies.add(x.text); }
         chats.push(c); n++; m += c.msgs.length;
@@ -48,8 +54,9 @@ export async function scan({ sources: only, onProgress = () => {}, now = Date.no
   const leave = (p, why, extra = {}) => { const o = leftOut.get(p); if (o) o.n++; else leftOut.set(p, { path: p, why, n: 1, ...extra }); };
   const cand = (root) => found.get(root) ?? found.set(root, { root, gone: false, git: null }).get(root);
 
-  const seenPaths = new Set();
+  const seenPaths = new Set(), looked = new Map();
   const see = (p, isStart) => {
+    if (skip && p && skip(p)) return;
     if (!p || (seenPaths.has(p) && !isStart)) return;
     seenPaths.add(p);
     const f = places.find(p);
@@ -61,17 +68,21 @@ export async function scan({ sources: only, onProgress = () => {}, now = Date.no
     for (const p of c.early.keys()) see(p);
     for (const m of c.msgs) { if (m.cwd !== c.cwd) see(m.cwd); for (const p of m.touch.keys()) see(p); }
   }
+  // Projects in the folders the person named, whether or not a chat speaks of them
+  for (const p of folders.flatMap((d) => projectsIn(d, skip))) { const f = places.find(p); if (f.root) { cand(f.root); looked.set(f.root, (looked.get(f.root) ?? 0) + papersAt(p)); } }
   // Neighbours on the same shelf: projects with commits but no chats.
   for (const shelf of new Set([...found.keys()].map((r) => path.dirname(r)))) {
     if (!places.isShelf(shelf) || shelf === places.home || path.dirname(shelf) === shelf) continue;
     for (const kid of places.children(shelf)) {
-      if (places.junk(kid)) continue;
+      if (places.junk(kid) || skip?.(kid)) continue;
       const near = places.isShelf(kid) ? places.children(kid) : [kid];
       for (const k of near) if (fs.existsSync(path.join(k, '.git'))) { const f = places.find(k); if (f.root) cand(f.root); }
     }
   }
 
+  if (skip) for (const r of [...found.keys()]) if (skip(r)) found.delete(r);
   await whoMadeWhat(found, places);
+  for (const [r, k] of looked) if (found.has(r)) found.get(r).papers = k;
 
   // Names first, so folders that moved can be followed by name.
   for (const c of chats) { const r = places.find(c.cwd).root; if (r && found.has(r)) found.get(r).started = true; }
@@ -133,6 +144,16 @@ export async function scan({ sources: only, onProgress = () => {}, now = Date.no
   return result;
 }
 
+const SIGN = /^(?:\.git|package\.json|pyproject\.toml|Cargo\.toml|go\.mod|build\.gradle(?:\.kts)?|settings\.gradle(?:\.kts)?|Package\.swift|pubspec\.yaml|composer\.json|Gemfile|index\.html|CLAUDE\.md|AGENTS\.md|GEMINI\.md|README\.md)$/;
+const kidsOf = (d) => { try { return fs.readdirSync(d, { withFileTypes: true }); } catch { return []; } };
+/** Folders below this one that are projects by the names in them. */
+function projectsIn(dir, skip, depth = 4, out = []) {
+  if (skip?.(dir) || out.length >= 400) return out;
+  const l = kidsOf(dir); if (l.some((e) => SIGN.test(e.name))) { out.push(dir); return out; }
+  if (depth > 0) for (const e of l.slice(0, 500)) if (e.isDirectory() && e.name[0] !== '.' && !/^(?:node_modules|vendor|Pods|venv)$/.test(e.name)) projectsIn(path.join(dir, e.name), skip, depth - 1, out);
+  return out;
+}
+const papersAt = (d) => kidsOf(d).reduce((k, e) => k + (e.isFile() && /\.md$/i.test(e.name) ? 1 : e.isDirectory() && !/^\.|^(?:node_modules|vendor|venv|third[-_]?party)$/.test(e.name) ? kidsOf(path.join(d, e.name)).filter((x) => /\.md$/i.test(x.name)).length : 0), 0);
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 /** Many temp folders are one line, not a hundred. */
 function shorten(places, p) {
@@ -319,6 +340,7 @@ function whyNot(g, now) {
   if (!own && g.parts.some((p) => p.theirs)) return g.parts.find((p) => p.theirs).theirs;
   if (!own && g.parts.every((p) => /(^|[\\/])\.?(plugins?|skills?|extensions?)([-_ ]?(external|cache))?([\\/]|$)/i.test(p.root))) return 'A plugin or skill folder';
   if (own && !msgs && now - last > 540 * DAY) return `Old: last commit ${new Date(last).toISOString().slice(0, 7)}, no chats`;
+  if (!g.parts.some((p) => p.theirs) && g.parts.some((p) => p.papers >= (p.git ? 1 : 2))) return ''; // found where the person said projects are, with something written in it
   if (g.parts.every((p) => !p.git && !p.gone && !p.started) && (msgs < 10 || g.days.size < 3)) return msgs >= 3 ? 'A folder of files that came up in chats. You never opened a chat in it' : SILENT;
   if (own < 3 && msgs < 3 && g.days.size < 2) {
     if (g.parts.every((p) => p.gone)) return `Gone from this computer, with only ${plural(msgs, 'message')} about it`;

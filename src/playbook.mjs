@@ -50,7 +50,7 @@ export function doubt(x, book = {}, paths = []) {
   const here = [...paths, ...Object.keys(book.heads ?? {})];
   const root = x.by === 'scan' && rootOf(x, book.heads);
   if (root && lostOne(root, book.heads[root])) return { away: true, at: x.at };
-  const lost = Object.keys(book.heads ?? {}).filter((d) => lostOne(d, book.heads[d])), miss = (x.by === 'scan' && x.sec !== 'work' ? [] : missing(x.text)).filter((p) => !lost.some((d) => inside(p, d))), away = here.length && !here.some((d) => store.fileExists(d));
+  const lost = Object.keys(book.heads ?? {}).filter((d) => lostOne(d, book.heads[d])), miss = (x.by === 'scan' && x.sec !== 'work' || x.by !== 'scan' && /^(?:none|nothing)\b/i.test(x.text) ? [] : missing(x.text)).filter((p) => !lost.some((d) => inside(p, d))), away = here.length && !here.some((d) => store.fileExists(d));
   if (away) return x.by === 'scan' || miss.length ? { away: true } : null; // another computer: nothing here can be looked at
   if (miss.length) return { gone: miss[0] };
   if (x.by === 'scan' && x.from) {

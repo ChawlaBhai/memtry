@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as store from './store.mjs';
 import { mask } from './text.mjs';
-import { coreBlock, recall, saveSession, sessionState } from './recall.mjs';
+import { coreBlock, harmless, recall, repoAt, saveSession, sessionState } from './recall.mjs';
+import { judge, ours, sayIt, turn, watch } from './after.mjs';
 import { heard, on as nowOn, paused } from './now.mjs';
 
 const EVENTS = { 'session-start': 'start', start: 'start', prompt: 'prompt', 'pre-compact': 'catch', stop: 'catch', 'session-end': 'catch' };
@@ -51,6 +52,11 @@ function firstTime(key) {
 }
 const words = (s) => String(s).replace(/<(system-reminder|task-notification|ide_\w+|environment_context|context|attached_files)\b[^<>]*>[\s\S]*?(?:<\/\1>|$)/g, ' ').trim();
 
+/** A brain nobody has taught yet: the first agent at work offers to do it. */
+async function welcome(agent, text, source = '') {
+  if (['compact', 'clear', 'resume'].includes(source)) return text;
+  try { const line = (await import('./begin.mjs')).invite(); if (!line) return text; return text ? text.replace(/\n<\/memtry-notes>\s*$/, () => `\n${line}\n</memtry-notes>`) : `<memtry-notes>\nFrom Memtry, the memory all agents of this person share.\n${line}\n</memtry-notes>`; } catch (e) { logTrouble(`${agent} welcome`, e); return text; }
+}
 /** A prompt that the agent's own program sent: a finished background job, a message from another agent. Nobody asked anything. */
 const MACHINE = /^\s*(?:\[SYSTEM NOTIFICATION\b|<(?:task-notification|agent-message|teammate-message|cross-session-message)\b|Another Claude session sent a message)/i;
 /** What to print for this event. */
@@ -59,17 +65,22 @@ export async function hook(event, agent, payload) {
   if (!kind) throw new Error('an event Memtry does not know');
   if (!store.exists()) return shape(agent, kind, '');
   const p = readPayload(payload);
-  if (kind === 'catch') { await listen(agent, p); if (p.session) paused(p); return shape(agent, kind, ''); }
+  if (kind === 'catch') {
+    const say = await listen(agent, p, event === 'stop' ? payload : null); if (p.session) paused(p);
+    return say ? sayIt(agent, say) : shape(agent, kind, '');
+  }
   if (kind === 'start') {
     // A view that ran here and went without a goodbye (a restart, a crash) comes back when a session starts. One look at one file, and no waiting.
     if (!process.env.MEMTRY_NO_VIEW && fs.existsSync(path.join(store.home(), 'state', 'view.json'))) try { (await import('./view.mjs')).ensure(); } catch { /* the agent must not notice */ }
     if (p.session && !firstTime(`${p.session}|start|${p.source}`)) return shape(agent, kind, '');
     let { text } = coreBlock({ cwd: p.cwd, agent, session: p.session, again: ['compact', 'resume'].includes(p.source) });
     if (p.session) saveSession(p.session, { opened: true, last: '' });
+    try { const more = text && !['compact', 'clear'].includes(p.source) ? await (await import('./newcomers.mjs')).line() : ''; if (more) text = text.replace(/\n<\/memtry-notes>\s*$/, () => `\n${harmless(more)}\n</memtry-notes>`); } catch (e) { logTrouble(`${agent} newcomers`, e); }
+    text = await welcome(agent, text, p.source);
     if (p.prompt) { heard({ session: p.session, agent, cwd: p.cwd, prompt: p.prompt }); const more = recall({ prompt: words(p.prompt), cwd: p.cwd, agent, session: p.session, event: 'prompt' }).text; if (more) text = [text, more].filter(Boolean).join('\n'); } // Copilot: the first prompt comes along
     return shape(agent, kind, text);
   }
-  if (MACHINE.test(p.prompt)) return shape(agent, kind, '');
+  if (MACHINE.test(p.prompt) || ours(p.prompt)) return shape(agent, kind, '');
   const prompt = words(p.prompt);
   const mark = createHash('sha256').update(prompt).digest('hex').slice(0, 16), state = sessionState(p.session);
   if (p.session) {
@@ -77,7 +88,7 @@ export async function hook(event, agent, payload) {
     if (!firstTime(`${p.session}|${mark}`)) return shape(agent, kind, '');
   }
   const parts = [];
-  if (['hermes', 'opencode'].includes(agent) && p.session && !state.opened) parts.push(coreBlock({ cwd: p.cwd, agent, session: p.session }).text);
+  if (['hermes', 'opencode'].includes(agent) && p.session && !state.opened) parts.push(await welcome(agent, coreBlock({ cwd: p.cwd, agent, session: p.session }).text));
   if (prompt) { const { first } = heard({ session: p.session, agent, cwd: p.cwd, prompt: p.prompt }); parts.push(recall({ prompt, cwd: p.cwd, agent, session: p.session, event: 'prompt', first }).text); }
   if (p.session && (agent === 'antigravity' || !state.opened)) saveSession(p.session, { agent, opened: true, last: mark });
   return shape(agent, kind, parts.filter(Boolean).join('\n'));
@@ -122,7 +133,7 @@ export function said(row) {
   return c.map((x) => (typeof x === 'string' ? x : x?.text ?? (x?.kind === 'text' ? x.data : '') ?? '')).filter((x) => typeof x === 'string').join('\n');
 }
 const NO_PROMPT_HOOK = ['cursor', 'copilot']; // what was asked comes from their chat file
-async function listen(agent, p) {
+async function listen(agent, p, stop) { // stop: the end of a turn, and what the agent said about it
   if (!p.transcript || !p.session) return;
   let st;
   try { st = fs.statSync(p.transcript); } catch { return; }
@@ -136,21 +147,38 @@ async function listen(agent, p) {
   if (!end) return;
   const [{ typed }, { sentences }, { inboxAdd }] = await Promise.all([import('./scan/typed.mjs'), import('./scan/quotes.mjs'), import('./remember.mjs')]);
   const found = [], { follow, WORTH } = agent === 'claude' && nowOn() ? await import('./ran.mjs') : {}, runs = follow?.(state.runs ?? {}); // only there a command stands beside its result
+  const w = stop && (state.opened || state.read !== undefined) && watch(state.work, p.cwd) || null; // a chat that began before Memtry was here is not judged by its past
   let about = ''; // a correction needs what came before it
   for (const l of buf.subarray(0, end).toString('utf8').split('\n')) {
+    w?.line(l);
     const run = runs && (l.includes('"tool_use"') ? WORTH.test(l) : l.includes('"tool_result"') && Object.keys(runs.open).length > 0);
     if (!run && !/user|prompt/i.test(l)) continue;
     let row;
     try { row = JSON.parse(l); } catch { continue; }
     if (run) runs.row(row);
-    const text = typed(said(row));
-    if (text) for (const s of signals(text, sentences)) found.push({ text: s, src: 'said', weak: true, about, by: agent, cwd: row.cwd || p.cwd, at: row.timestamp, link: `${agent}:${p.session}`, session: p.session });
+    const own = said(row), text = ours(own) ? '' : typed(own);
+    if (text) for (const s of signals(text, sentences)) w?.fix(), found.push({ text: s, src: 'said', weak: true, about, by: agent, cwd: row.cwd || p.cwd, at: row.timestamp, link: `${agent}:${p.session}`, session: p.session });
     if (text && NO_PROMPT_HOOK.includes(agent)) heard({ session: p.session, agent, cwd: row.cwd || p.cwd, prompt: text, at: row.timestamp, page: false });
     if (text) about = text.replace(/\s+/g, ' ').slice(0, 120);
   }
   if (found.length) inboxAdd(found.slice(-8));
-  saveSession(p.session, { agent, read: start + end, ...(runs ? { runs: Object.fromEntries(Object.entries(runs.open).slice(-5)) } : {}) });
+  const more = {}; let say = '';
+  if (w) {
+    const r = turn({ agent, w, p: stop, state, since: state.turnAt }); say = r.text; Object.assign(more, { work: r.work, nudged: r.nudged, turnAt: store.nowIso() });
+    try { const fresh = state.ids.filter((id) => !state.judged?.includes(id)); judge(fresh, w.words); more.judged = state.ids; } catch (e) { logTrouble(`${agent} worth`, e); }
+    try { await papers(w.files.size ? w.files : new Set(state.work?.files ?? []), p.cwd); } catch (e) { logTrouble(`${agent} papers`, e); }
+  }
+  saveSession(p.session, { agent, ...more, read: start + end, ...(runs ? { runs: Object.fromEntries(Object.entries(runs.open).slice(-5)) } : {}) });
   runs?.keep(agent);
+  return say;
+}
+/** Documents that were changed while working wait to be read again, if they were read before. */
+async function papers(files, cwd) {
+  const docs = [...files].filter((f) => /\.(?:mdx?|markdown|rst|adoc|org|txt)$/i.test(f)).map((f) => path.resolve(cwd, store.expand(f))); if (!docs.length) return;
+  const { touched } = await import('./reading.mjs'), by = new Map(), again = [];
+  for (const f of docs) { const s = repoAt(path.dirname(f)); if (s && s !== 'you') by.set(s, [...(by.get(s) ?? []), f]); }
+  for (const [s, l] of by) if (touched(s, l).length) again.push(s);
+  if (again.length) (await import('./onboard.mjs')).enqueue(again);
 }
 
 // ---------------------------------------------------------------- the entry the agent runs

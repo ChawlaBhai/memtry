@@ -1,6 +1,6 @@
 {
   "name": "memtry",
-  "version": "2.4.3",
+  "version": "2.5.0",
   "description": "One brain on your computer that every AI agent shares.",
   "type": "module",
   "bin": { "memtry": "bin/memtry.mjs" },

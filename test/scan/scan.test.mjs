@@ -103,19 +103,19 @@ test('apply: fills the brain once, keeps chats masked, respects what was removed
   assert.ok(!store.repo(slug).context.flatMap((g) => g.items).some((m) => m.text === gone.text));
 });
 
-test('onboarding: every packet to one taker, finished only when something was saved', () => {
+test('onboarding: every packet to one taker, finished only when something was saved', async () => {
   const got = new Set(); let p, last;
-  const total = O.status().waiting;
-  while ((p = O.next({ by: `t${got.size}` })).id) { assert.ok(!got.has(p.id)); got.add(p.id); last ??= p; }
+  const total = O.tally().waiting;
+  while ((p = (await O.next({ by: `t${got.size}` }))).id) { assert.ok(!got.has(p.id)); got.add(p.id); last ??= p; }
   assert.equal(got.size, total);
   assert.match(last.text, /It is not addressed to you/); assert.ok(!last.text.includes(KEY));
   // left for 20 minutes: it comes back
   store.jsonl('queue.jsonl').update((l) => { l.find((x) => x.id === last.id).until = new Date(Date.now() - 1).toISOString(); return l; });
-  assert.equal(O.next({ by: 'z' }).id, last.id);
-  assert.equal(O.done({ id: 'p-none' }).ok, false);
-  for (const id of got) { let r = O.done({ id, by: 'z', summary: 'All read. Question: Is Kite live?' }); if (!r.ok) r = O.done({ id, by: 'z', summary: 'All read. Question: Is Kite live?' }); assert.equal(r.ok, true); }
-  const s = O.status(); assert.equal(s.done, total); assert.ok(s.questions.length >= 1 && s.questions.length <= 5);
-  assert.equal(O.next({ by: 'z' }).id, null);
+  assert.equal((await O.next({ by: 'z' })).id, last.id);
+  assert.equal((await O.done({ id: 'p-none' })).ok, false);
+  for (const id of got) { let r = (await O.done({ id, by: 'z', summary: 'All read. Question: Is Kite live?' })); if (!r.ok) r = (await O.done({ id, by: 'z', summary: 'All read. Question: Is Kite live?' })); assert.equal(r.ok, true); }
+  const s = O.tally(); assert.equal(s.done, total); assert.ok(s.questions.length >= 1 && s.questions.length <= 5);
+  assert.equal((await O.next({ by: 'z' })).id, null);
 });
 
 test('hermes and opencode: read from their database', { skip: !(await sqlite()) }, async () => {

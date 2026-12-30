@@ -260,6 +260,8 @@ export function remember(o) {
     // "Fixed the login" is not "Fix the login" said twice: it ends it
     const ends = isOpen(memory) ? [] : openItems(slug).map((x) => ({ m: store.memory(x.id), how: finishes(x.t, text) })).filter((x) => x.how && x.m.at <= at);
     const { same, against } = look(text, slug, ends.map((x) => x.m.id));
+    // What a scan copied out of the very paper this was read in is the same thing in other words, not a second voice
+    if (memory.link?.startsWith('file:')) { const from = path.basename(memory.link); for (let i = against.length; i--;) if (against[i].m.by === 'scan' && against[i].m.text.includes(` ${from} says: `)) against.splice(i, 1); }
     if (!same) against.push(...elsewhere(text, slug, kind, src).filter((a) => !against.some((b) => b.m.id === a.m.id)));
     if (same?.kind === 'over' && same.m.at <= at) { // it says itself that the old one no longer holds
       const old = same.m, add = { op: 'add', repo: slug, memory: { ...memory, id: store.newId(), kind: o.kind ? kind : old.kind, heading: o.heading ?? old.heading, supersedes: old.id, was: past(old) } }, away = aside(slug, text, [old.text], o.waited?.id);

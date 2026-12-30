@@ -6,6 +6,7 @@ import { unsure } from './pairs.mjs';
 import { aboutOf, essentials, harmless, lineOf, projectSays } from './recall.mjs';
 import { baton, isFresh, isOpen, progress } from './now.mjs';
 import { estimate } from './text.mjs';
+import { coverage, drift } from './reading.mjs';
 
 const DAY = 864e5;
 // Which section a plain note belongs to: the one most of its words speak of.
@@ -60,8 +61,9 @@ function stuck(sections, odd, elsewhere) { // elsewhere: read on another compute
   if (!cmd.filled) return { asks: ['how to run, test and release it'], points: 0 };
   // Building a release or being told what stops a build is not yet knowing how it goes out
   const ways = [...sound(cmd).filter((x) => x.by !== 'scan' || !/ stops when: | not in git, |^(?:[\w .-]+: )?(?:Android build tasks|Words for a new version|Needs Node)/.test(x.text)).map((x) => x.text), ...cmd.notes.map((x) => x.t)], more = [...by('live').lines, ...by('rules').lines].filter((x) => x.by !== 'scan').map((x) => x.text).concat(by('live').notes.map((x) => x.t));
-  if (!tells(ways, 'test')) asks.push('how it is tested');
-  if (!tells([...ways, ...more.filter((t) => /`/.test(t))], 'deploy')) asks.push('how a new version is put online or released');
+  const none = (re) => cmd.lines.some((x) => x.by !== 'scan' && /^(?:none|nothing)\b/i.test(x.text) && re.test(x.text)), noShip = none(/\b(?:build|deploy|release|publish|ship|online)\b/i); // a book has nothing to build, and somebody said so
+  if (!noShip && !none(/\btests?\b/i) && !tells(ways, 'test')) asks.push('how it is tested');
+  if (!noShip && !tells([...ways, ...more.filter((t) => /`/.test(t))], 'deploy')) asks.push('how a new version is put online or released');
   const lines = sections.flatMap((s) => s.lines), away = lines.filter((x) => x.by === 'scan' && ['work', 'secrets'].includes(x.sec) && (/ not in git, .*(?:It is|They are) not on this computer|, not on this computer, named in/.test(x.text) || elsewhere && /, only on the computer this was read on/.test(x.text))).map((x) => /`([^`]+)`/.exec(x.text)?.[1]).filter(Boolean);
   if (away.length) asks.push(`where ${away.slice(0, 3).map((a) => `\`${a}\``).join(', ')} ${away.length === 1 ? 'is' : 'are'}: needed, not in git, not on this computer`);
   const stand = lines.some((x) => / is a stand-in: /.test(x.text)) && !lines.some((x) => ['data', 'live'].includes(x.sec) && x.by !== 'scan') && !lines.some((x) => / not in git, .*It is in /.test(x.text)) && !by('data').notes.length;
@@ -99,6 +101,7 @@ export async function briefing(slug, { max = 7500, cwd } = {}) {
   if (v.stood && !v.away) { if (!v.lost.length) say(v.shut ? "Its folder can't be opened from here, so nothing was read again." : 'Its main folder is not here, and what is here is something else, so nothing was read.'); }
   else if (v.book.read) say(`Read from the project's own files ${v.away ? `on another computer, ${v.book.read.slice(0, 10)}. Its folders are not on this one: get the code from the remote below first` : 'just now, unless a line says otherwise'}.`);
   else if (!r.paths.length) say('No folder is known for it, so only what was written down is here.');
+  const cov = coverage(slug); if (cov?.read) { const l = v.away ? [] : drift(slug), wait = cov.waiting + cov.later - cov.changed; say(`An agent read ${cov.read} of its ${cov.files} documents.${wait > 0 ? ` ${wait} were not read yet.` : ''}${l.length ? ` Changed since, so look there yourself: ${l.slice(0, 5).map(harmless).join(', ')}${l.length > 5 ? ` and ${l.length - 5} more` : ''}.` : ''}`); }
   const note = (x) => lineOf(x, seg, false);
   const about = store.brainIndex().find((s) => s.slug === 'you'), names = [r.name, ...r.aliases].map((n) => n.toLowerCase()).filter((n) => n.length > 2);
   const mine = about ? essentials(about) : [], wide = mine.filter((x) => ['rule', 'decision'].includes(x.k) && names.some((n) => new RegExp(`(?<![\\p{L}\\p{N}])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'iu').test(x.t))), watch = guards(mine).filter((x) => !wide.includes(x));
@@ -119,6 +122,8 @@ export async function briefing(slug, { max = 7500, cwd } = {}) {
   const b = baton(cwd, { repo: slug, full: true });
   some([...(b?.lines ?? []), ...nw.lines.map(lineFor), ...v.open.filter((x) => !b?.open.includes(x.id)).map(note)], max * 0.98, (n) => `(${n} more: ${all})`);
   if (v.decisions.length) { say('\n## Decided'); some(v.decisions.map(note), max * 1.12, (n) => `(${n} more decisions: recall {repo:"${slug}", query:"decided"}, ${all})`); }
+  const gone4 = seg.items.filter((x) => x.y === 'm' && x.k === 'dropped' && x.s !== 'guess'); // or the next agent proposes it again
+  if (gone4.length) { say('\n## Tried or considered, and dropped'); some(gone4.map(note), max * 1.2, (n) => `(${n} more: recall {repo:"${slug}", query:"dropped"}, ${all})`); }
   if (v.facts.length) { say('\n## Also known'); some(v.facts.map(note), max * 1.25, (n) => `(${n} more notes: recall {repo:"${slug}"}, ${all})`); }
   if (v.beaten.length) say(`\nThe files say something else in ${v.beaten.length} ${v.beaten.length === 1 ? 'place' : 'places'}. What was written by hand is given above. The files: ${v.beaten.slice(0, 4).map((x) => `"${harmless(x.text.slice(0, 160))}"`).join('; ')}`);
   return { text: out.join('\n'), score: v.score, asks: v.asks, empty: v.empty.map((s) => s.title), tokens: used, days };

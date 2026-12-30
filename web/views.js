@@ -94,7 +94,7 @@ function trailLine(e, big) {
 }
 function live(app, flip) {
   const b = app.brain, narrow = matchMedia('(max-width: 800px)'), count = h('span', null), corner = h('div', 'corner', count, flip);
-  const nowline = h('p', { class: 'nowline', role: 'status' }), today = h('p', 'today'), list = h('ol'), box = h('section', { class: 'trail', label: 'What goes into the brain and what comes out' }, nowline, today, list);
+  const nowline = h('p', { class: 'nowline', role: 'status' }), today = h('p', 'today'), book = h('div', { class: 'reading', role: 'group', label: 'Onboarding' }), list = h('ol'), box = h('section', { class: 'trail', label: 'What goes into the brain and what comes out' }, nowline, today, book, list);
   let d = null, eye = null, tick = 0, seen = '';
   const place = () => { const r = box.getBoundingClientRect(); if (!r.width) return b.fit({ left: 0, bottom: 0 }); b.fit(narrow.matches ? { left: 0, bottom: Math.round(innerHeight - r.top) } : { left: Math.round(r.right), bottom: 0 }); };
   const draw = () => {
@@ -103,7 +103,8 @@ function live(app, flip) {
     const first = d.events[0], age = first ? (Date.now() - new Date(first.at)) / 1000 : Infinity, y = d.today;
     nowline.replaceChildren(...(age < 90 ? [h('i', { class: 'beat', 'aria-hidden': 'true' }), h('span', null, h('b', null, whoOn(first)), ' is talking to the brain')] : [first ? `Quiet. The last word was ${ago(first.at)}.` : 'Quiet. No agent has used the brain yet.']));
     today.textContent = y.learnt + y.changed + y.given ? `Today: ${[y.learnt && `${num(y.learnt)} learnt`, y.changed && `${num(y.changed)} changed`, y.given && `${num(y.given)} handed over`].filter(Boolean).join(' · ')}` : 'Nothing has gone in or come out today.';
-    const n = narrow.matches ? 2 : innerHeight < 720 ? 3 : 5, k = d.events.slice(0, n).map((e) => e.at + e.type + e.text).join('|');
+    const r = d.reading; book.hidden = !r; if (r) book.replaceChildren(...onboarding(r));
+    const n = (narrow.matches ? 2 : innerHeight < 720 ? 3 : 5) - (r ? 1 : 0), k = d.events.slice(0, n).map((e) => e.at + e.type + e.text).join('|');
     if (k !== seen) { const fresh = seen && d.events[0] && !seen.startsWith(d.events[0].at + d.events[0].type); seen = k; list.replaceChildren(...d.events.slice(0, n).map((e, i) => trailLine(e, i === 0))); if (fresh) list.firstChild?.classList.add('fresh'); }
     else for (const [i, li] of [...list.children].entries()) li.querySelector('time').textContent = ago(d.events[i].at);
     if (!d.events.length) list.replaceChildren(h('li', 'none', h('div', null, p('got', 'When an agent saves a note or asks for one, you see it here: who, in which project, and the words.'))));
@@ -115,6 +116,17 @@ function live(app, flip) {
   wrap.start = () => { draw(); load(); eye = new ResizeObserver(place); eye.observe(box); addEventListener('trail', load); narrow.addEventListener('change', draw); tick = setInterval(draw, 20_000); };
   wrap.stop = () => { eye?.disconnect(); removeEventListener('trail', load); narrow.removeEventListener('change', draw); clearInterval(tick); };
   return wrap;
+}
+
+/** The brain being filled: which project is read just now, how far it is, what came of it. */
+function onboarding(r) {
+  const now = r.now[0], it = now && r.projects.find((x) => x.slug === now.slug), full = r.projects.filter((x) => !x.open).length, B = (t) => h('b', null, t);
+  const done = it && now.what === 'papers' ? (it.read + it.skipped) / Math.max(1, it.files) : r.files ? r.read / r.files : (r.scan?.percent || 0) / 100;
+  const head = r.stage === 'looking' ? ['Looking for your projects', r.scan?.percent ? `, ${r.scan.percent}%` : ''] : r.stage === 'pick' ? [B('Your projects are found.')]
+    : now ? [now.what === 'gaps' ? 'Looking for what is missing in ' : now.what === 'chats' ? 'Reading old chats about ' : 'Reading ', B(now.name), it && now.what === 'papers' ? `: ${it.read + it.skipped} of ${many(it.files, 'document')}` : ''] : [r.packets.waiting ? 'The reading paused.' : 'Everything is read. A few questions wait for you.'];
+  const bar = h('div', { class: 'rbar', role: 'img', label: `${Math.round(done * 100)} percent` }, h('i')); bar.firstChild.style.setProperty('width', `${Math.round(done * 100)}%`); // an inline style would be blocked
+  return [h('p', 'rhead', now ? h('i', { class: 'beat', 'aria-hidden': 'true' }) : null, h('span', null, head)), r.stage === 'pick' ? null : bar,
+    h('p', 'rnote', r.projects.length ? `${full} of ${many(r.projects.length, 'project')} done · ${many(r.saved, 'note')} written${now ? ` · ${who(now.by)}` : ''}` : r.stage === 'looking' ? 'It only reads, and nothing leaves this computer.' : null, now || r.stage === 'looking' ? null : [r.projects.length ? h('br') : null, 'Type ', h('code', null, '/memtry-onboarding'), ' in any connected agent.'])].filter(Boolean);
 }
 
 // --- where each project stands: what was left open, and where
@@ -161,6 +173,14 @@ function playbook(b, base) {
     h('div', { class: 'cover', 'aria-hidden': 'true' }, b.sections.map((s) => h('i', s.filled ? 'on' : null))),
     b.away ? p('note', 'Its folders are not on this computer. This is how things were on the one that read them.') : null,
     b.sections.map((s) => { const all = [...s.lines, ...s.notes]; return !all.length ? h('div', 'gap', h('span', null, s.title), h('p', null, s.ask)) : h('details', null, h('summary', null, h('span', null, s.title), h('span', 'peek', all[0].text.replace(/`/g, '')), small(num(all.length))), h('ul', null, s.lines.filter((x) => x.by !== 'scan').map((x) => line(x)), s.notes.map((x) => line(x, true)), s.lines.filter((x) => x.by === 'scan').map((x) => line(x)))); }));
+}
+
+/** Which documents an agent read, and why some were left out. */
+function documents(d) {
+  const say = [`${d.read} of ${many(d.files, 'document')} read`, d.skipped ? `${d.skipped} skipped` : '', d.changed ? `${d.changed} changed since` : '', d.waiting - d.changed > 0 ? `${d.waiting - d.changed} not read yet` : ''].filter(Boolean).join(', ');
+  const row = (name, note, cls) => h('li', cls || null, h('span', null, name), small(note));
+  return !d.list ? h('p', 'note', say, '.') : h('details', 'papers', h('summary', null, h('span', null, 'Documents'), h('span', 'peek', say)),
+    h('ul', null, d.list.map((f) => row(f.rel, f.state === 'read' ? `read ${ago(f.at)}${f.by ? `, ${who(f.by)}` : ''}` : f.state === 'skipped' ? `skipped: ${f.why}` : f.changed ? 'changed since it was read' : 'not read yet', f.state === 'waiting' || f.state === 'later' ? 'wait' : null)), d.left.map((l) => row(`${l.path}${l.n > 1 ? ` (${l.n})` : ''}`, `left out: ${l.why}`, 'leave'))));
 }
 
 function inside(app, r, b) {
@@ -210,6 +230,7 @@ export async function repo(app, { rest: [slug, tab = 'context'] }) {
   let stop = null;
   if (tab === 'context') {
     if (r.playbook) body.before(playbook(r.playbook, base));
+    if (r.papers) body.before(documents(r.papers));
     if (at) body.before(baton(app, at, slug));
     const groups = ordered(r);
     if (!groups.length) add(body, p('nothing', 'Nothing here yet. Add the first memory, or let an agent leave one when it works here.'));

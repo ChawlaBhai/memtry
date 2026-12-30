@@ -1,4 +1,5 @@
 // What an agent is told before it starts: the few right notes, or nothing at all.
+import { push, worth } from './after.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -152,6 +153,7 @@ export function rank({ prompt, cwd, repo: only }) {
     return n * (s.slug === 'you' ? 1 : here ? 0.6 : 0.9);
   };
   const w = segs.map(weightOf), wantsFile = FILE_WORDS.test(text), now = Date.now();
+  const known = worth();
   const boost = (pi, i) => {
     if (!w[pi]) return 0;
     const x = segs[pi].items[i];
@@ -161,7 +163,7 @@ export function rank({ prompt, cwd, repo: only }) {
     const age = x.a ? (now - Date.parse(x.a)) / 864e5 : 400;
     // What a scan counted ("last active", "built with") says little next to what somebody wrote down. It counts when that very project is meant.
     const counted = x.b === 'scan' && x.k === 'fact' ? (only || mains.has(segs[pi].slug) ? 0.7 : 0.35) : 1;
-    return counted * w[pi] * (x.s === 'said' ? 1.08 : x.s === 'guess' ? 0.8 : 1) * (x.k === 'rule' || x.k === 'decision' ? 1.08 : 1) * (age < 60 ? 1.05 : 1);
+    return counted * w[pi] * (x.s === 'said' ? 1.08 : x.s === 'guess' ? 0.8 : 1) * (x.k === 'rule' || x.k === 'decision' ? 1.08 : 1) * (age < 60 ? 1.05 : 1) * push(x, known);
   };
   const personal = PERSONAL.test(text), rare = 0.8 * Math.log(1 + segs.reduce((k, s) => k + s.items.length, 0) / 1.5); // about one rare word
   // One word that few notes here share is enough to bring up a rule or decision of this very project: "wire up the payment step"

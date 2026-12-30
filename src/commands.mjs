@@ -128,25 +128,35 @@ async function connectAll(o) {
     try { const r = c.connect(a.id); done.push(a); progress.done.push(`${a.name} is connected`); say(`${green('✓')} ${plain(r.text)}`); } catch (e) { say(`${red('✗')} ${a.name}: ${plain(e.message)}`); }
   }
   const left = good.filter((_, i) => !picked.includes(i));
+  (await import('./newcomers.mjs')).told(left.map((a) => a.id), 'asked');
+  if (done.length && ui.interactive() && store.open().settings.future === undefined) store.updateSettings({ future: await ui.yes('When you install another agent later, connect it by itself too?', { preset: false, fallback: false }) });
   if (left.length) tell(dim(`Not connected: ${left.map((a) => a.name).join(', ')}. Any time: memtry connect ${left[0].id}`));
   return [...ready, ...done];
 }
 
 async function doScan(o) {
-  const s = await import('./scan/index.mjs'), found = s.sources().filter((x) => x.found);
-  if (!found.length) { say('No past chats were found on this computer. Your brain grows as you work.'); return null; }
-  say('Memtry can look through your past chats to find your projects. It only reads, and nothing leaves this computer.\n');
-  found.forEach((x, i) => say(`  ${found.length > 1 ? `${i + 1}  ` : ''}${bold(x.name.padEnd(20))} ${n(x.chats, 'chat')}${x.bytes > 1e6 ? dim(`, ${Math.round(x.bytes / 1e6)} MB`) : ''}`));
+  const s = await import('./scan/index.mjs'), B = await import('./begin.mjs'), chats = s.sources().filter((x) => x.found), dirs = o.sources ? [] : B.homes().map((f) => ({ id: f.path, name: f.path, folder: true, chats: f.projects, unseen: f.unseen }));
+  const found = [...chats, ...(chats.length || dirs.some((d) => d.chats) ? dirs : [])];
+  if (!found.length) { say('No past chats and no projects were found on this computer. Your brain grows as you work.'); return null; }
+  say('Memtry can look through this computer to find your projects: what your old chats say, and in your project folders the documents, the code and git. It only reads, and it sends nothing anywhere.');
+  say(dim(`${B.NEVER}\n`));
+  found.forEach((x, i) => say(`  ${found.length > 1 ? `${i + 1}  ` : ''}${bold(x.name.padEnd(20))} ${x.folder ? (x.unseen ? dim('not looked at yet; your Mac may ask first') : n(x.chats, 'project')) : n(x.chats, 'chat')}${x.bytes > 1e6 ? dim(`, ${Math.round(x.bytes / 1e6)} MB`) : ''}`));
   say();
   let pick = found;
-  if (typeof o.sources === 'string') { const want = o.sources.split(',').map((x) => x.trim()); for (const id of want) if (!found.some((x) => x.id === id)) throw fail(`No chats of "${flat(id)}" were found. Here are: ${found.map((x) => x.id).join(', ')}.`); pick = found.filter((x) => want.includes(x.id)); }
+  if (typeof o.sources === 'string') { const want = o.sources.split(',').map((x) => x.trim()); for (const id of want) if (!chats.some((x) => x.id === id)) throw fail(`No chats of "${flat(id)}" were found. Here are: ${found.map((x) => x.id).join(', ')}.`); pick = found.filter((x) => want.includes(x.id)); }
   else if (ui.interactive()) {
-    pick = (await ui.pick(found.length === 1 ? `Read the chats of ${found[0].name}?` : `Read all ${found.length}?`, found.length)).map((i) => found[i]);
+    pick = (await ui.pick(found.length === 1 ? `Read ${found[0].folder ? '' : 'the chats of '}${found[0].name}?` : `Read all ${found.length}?`, found.length)).map((i) => found[i]);
   } else if (!o.yes) { tell('Run memtry scan in a terminal, or add --yes to say yes to all of them.'); return null; }
   if (!pick.length) { say('Nothing was read.'); return null; }
+  const first = ui.interactive() && !B.saved().agreed ? await firstQuestions(B) : {}, all = { folders: dirs.map((d) => ({ path: d.id })), chats: chats.map((c) => ({ id: c.id, name: c.name })) };
+  if (first === null) { say('Nothing was read.'); return null; }
+  const out = B.strike([...found.filter((x) => !pick.includes(x)).map((x) => (x.folder ? x.id : x.name)), ...String(first.private ?? '').split(/[,\n]|\band\b/).filter((x) => !B.NOTHING.test(x))], all), was = B.saved(), allowed = { yes: 'in the terminal', agreed: store.nowIso(), folders: pick.filter((x) => x.folder).map((x) => x.id), out: { folders: [...new Set([...(was.out?.folders ?? []).filter((f) => !pick.some((x) => x.id === f)), ...out.folders])], agents: out.agents, words: [...new Set([...(was.out?.words ?? []), ...out.words])] }, answers: Object.keys(first).length ? { ...first, private: undefined } : was.answers };
+  if (!o.sources) B.keep(allowed); // --sources reads some old chats again and changes nothing else
+  const shut = B.shutOf(allowed), hush = B.hushed(allowed);
   const bar = ui.progress(), started = Date.now();
   let result;
-  try { result = await s.scan({ sources: pick.map((x) => x.id), onProgress: (p) => bar.show(p.step === 'reading' ? `Reading ${p.source}: ${p.total ? Math.round((100 * p.bytes) / p.total) : 0}%, ${p.chats} chats` : `${p.step[0].toUpperCase()}${p.step.slice(1)}...`) }); } finally { bar.done(); }
+  try { result = await s.scan({ sources: pick.filter((x) => !x.folder).map((x) => x.id), folders: allowed.folders.map(store.expand), skip: shut, hush, onProgress: (p) => bar.show(p.step === 'reading' ? `Reading ${p.source}: ${p.total ? Math.round((100 * p.bytes) / p.total) : 0}%, ${p.chats} chats` : `${p.step[0].toUpperCase()}${p.step.slice(1)}...`) }); } finally { bar.done(); }
+  result.projects = result.projects.filter((p) => !hush(p.name) && !(p.paths.length && p.paths.every(shut)));
   const list = result.projects;
   say(`Read ${n(result.chats, 'chat')} in ${Math.max(1, Math.round((Date.now() - started) / 1000))} s and found ${n(list.length, 'project')}.\n`);
   const skipped = (result.agents ?? []).flatMap((a) => a.skipped.map((x) => `${x.count} of ${a.name}: ${x.why}`));
@@ -163,10 +173,20 @@ async function doScan(o) {
   const keep = o.keep === true || await ui.yes('Also keep a private copy of your own messages, so old chats stay searchable? Some agents delete chats after 30 days.', { fallback: false });
   const done = await s.apply(result, { keep });
   store.updateSettings({ scanned: store.nowIso() });
+  if (!o.sources) B.keep({ chats: keep, scan: { done: store.nowIso(), projects: done.repos.length, chats: result.chats } });
   progress.done.push(`${n(done.repos.length, 'project')} from your chats`);
   say(`${green('✓')} ${n(done.repos.length, 'project')}, ${n(done.memories, 'memory', 'memories')} and ${n(done.files, 'file')} noted.${done.kept ? ` ${n(done.kept, 'chat')} kept.` : ''}`);
   await offer(result, done);
   return done;
+}
+/** The five questions before anything is read. null when the person closes the terminal. */
+async function firstQuestions(B) {
+  say(`\n${bold('Five short questions first.')} ${dim('They help Memtry read the right things. Enter skips one.')}`);
+  const a = {};
+  for (const [key, q] of B.FIRST) { const t = await ui.ask(`\n  ${q}\n  >`); if (t === null) return null; if (t) a[key] = t; }
+  const k = await B.answered(a, 'you'); if (k) progress.done.push(`${k} ${k === 1 ? 'answer' : 'answers'} of yours saved`);
+  say();
+  return a;
 }
 /** What the person kept repeating or clearly laid down in old chats: one yes each. What isn't answered waits in the inbox. */
 async function offer(result, done) {
@@ -235,12 +255,12 @@ async function setup(o) {
   if (before && !o.sources && !o.keep) tell(dim(`Your old chats were read on ${flat(before).slice(0, 10)}. memtry scan reads them again.`));
   else await doScan(o);
   process.off('SIGINT', stop);
-  const packets = (await import('./onboard.mjs')).status().waiting;
+  const packets = (await import('./onboard.mjs')).tally().waiting + store.repos().filter((r) => r.kind === 'project' && r.paths.length).length;
   store.updateSettings({ ready: true });
   say(`\n${amber('●')} ${bold(`Your brain has ${n(store.repos().length - 1, 'project')} and ${n(memories(), 'memory', 'memories')}.`)}`);
   if (agents.length && packets) {
     const one = agents.find((a) => a.parts?.command !== null) ?? agents[0];
-    say(`\nThat was the quick part. ${bold('Your agent does the rest:')} open ${one.name} and type ${blue('/memtry-onboarding')}.\nIt reads the best of your old chats (${n(packets, 'packet')}) and writes down the decisions, the reasons and how you like things. Until then the brain only knows plain facts.`);
+    say(`\nThat was the quick part. ${bold('Your agent does the rest:')} open ${one.name} and type ${blue('/memtry-onboarding')}.\nIt reads every document of your projects and the best of your old chats, and writes down the decisions, the reasons and how you like things. It tells you first how much there is to read, and you choose. Until then the brain only knows plain facts.`);
   }
   if (ui.command() !== 'memtry') say(dim(`\nTo type just memtry from now on: ${INSTALL}`));
   ui.next('memtry open', agents.length ? `see your brain. ${agents[0].name} uses it from its next session` : 'see your brain');
@@ -254,6 +274,7 @@ async function status(o = {}, bare = false) {
   say(`  ${bold(n(u.memories, 'memory', 'memories'))} in ${n(u.repos, 'repo')}`);
   say(`  Connected: ${c.length ? c.map((a) => a.name).join(', ') : 'no agents yet'}`);
   if (u.given) say(`  Agents were helped ${n(u.given, 'time')} since ${u.since.slice(0, 10)}, with ${n(u.tokens, 'token')} in all`);
+  { const l = (await import('./onboard.mjs')).progressLine(); if (l) say(`  ${amber('●')} ${plain(ui.commands(l))}`); }
   if (last) say(dim(`  Last change: ${cut(`${flat(last.by)}, ${ago(last.at)}: ${last.items?.[0]?.text ?? last.why}`, ui.width() - 16)}`));
   const H = await import('./health.mjs'), safe = H.safety();
   if (u.memories) tell(safe.ok ? dim(`  ${plain(safe.text)}`) : `  ${amber('!')} ${plain(safe.text)}`);
@@ -279,8 +300,8 @@ const HELP = [
   ['Every day'], ['memtry', 'set up, or see how things stand'], ['memtry open', 'your brain, in the browser'], ['memtry now [repo]', 'where the work stands, to carry on in any agent'], ['memtry brief <repo>', 'how to work on it: folders, commands, what is live, rules, what is open'], ['memtry remember "..."', 'save something (--repo name; agents add --src said, seen or guess)'], ['memtry recall "..."', 'what an agent would be told (--repo name, --deep for old chats)'], ['memtry inbox', 'confirm what was heard, settle what disagrees'], ['memtry copy [repo]', 'a brief for ChatGPT or any web AI, on the clipboard'],
   ['Looking around'], ['memtry repos', 'all repos'], ['memtry show <repo>', 'one repo in full'], ['memtry check [repo]', 'how much an agent would know about each project, and what is missing'], ['memtry log [repo]', 'every change'], ['memtry diff <change>', 'what a change did'], ['memtry undo <change>', 'take a change back'], ['memtry restore <change> [repo]', 'a repo as it was then'], ['memtry done <id>', 'close an open item'], ['memtry private <repo>', 'only in its own folder, or when you name it (--no: open again)'], ['memtry merge <repo> <into>', 'two projects that are really one'],
   ['memtry forget <id>', 'remove one memory'], ['memtry now --clear [repo]', 'forget what was asked last (--off: never note it)'],
-  ['Filling it'], ['memtry scan', 'find your projects in past chats'], ['memtry import <file>', 'a ChatGPT or Claude export, CLAUDE.md, any Markdown'],
-  ['Agents'], ['memtry connect [agent]', 'let an agent use the brain'], ['memtry disconnect [agent]', 'take it out again, exactly'], ['memtry doctor', 'find and explain problems'], ['memtry update', 'get the newest Memtry, after checking its SHA-256'], ['memtry uninstall', 'take Memtry out of every agent and off this computer (--keep leaves the brain where it is)'],
+  ['Filling it'], ['memtry scan', 'find your projects in past chats and your folders'], ['memtry onboarding [repo]', 'how far your agent is with reading, and what was left out and why'], ['memtry import <file>', 'a ChatGPT or Claude export, CLAUDE.md, any Markdown'],
+  ['Agents'], ['memtry connect [agent]', 'let an agent use the brain'], ['memtry connect --future', 'also connect agents you install later, by themselves (--off takes it back)'], ['memtry disconnect [agent]', 'take it out again, exactly'], ['memtry nudge on|off', 'whether an agent that saved nothing after real work is reminded once (on unless you say off)'], ['memtry doctor', 'find and explain problems'], ['memtry update', 'get the newest Memtry, after checking its SHA-256'], ['memtry uninstall', 'take Memtry out of every agent and off this computer (--keep leaves the brain where it is)'],
   ['Secrets'], ['memtry vault add <NAME>', 'keep a secret in your keychain (vault list, vault remove)'], ['memtry run --with <NAME> -- <command>', 'use it without showing it'],
   ['Keeping it safe'], ['memtry backup [file]', 'the whole brain in one file, no git needed (--no-chats)'], ['memtry restore-backup <file>', 'bring a backup back, here or on a new computer'],
   ['The view'], ['memtry stop', 'close the view (it comes back with the next agent session)'], ['memtry view on|off', 'whether it starts by itself when agents work (on unless you say off)'],
@@ -321,11 +342,28 @@ const C = {
     if (slug && now(slug)) ui.next(`memtry copy ${slug}`, 'the whole brief, for an agent that is not connected');
     return 0;
   },
+  async onboarding(o) {
+    store.open();
+    const { progress: at, progressLine } = await import('./onboard.mjs'), { coverage, lookedAt } = await import('./reading.mjs');
+    if (o._.length) {
+      const slug = await slugFor(o._.join(' ')), c = coverage(slug); if (!c) { say(`The documents of ${plain(store.repo(slug)?.name ?? slug)} were not read yet.`); ui.next('/memtry-onboarding', 'in any connected agent'); return 0; }
+      say(`${bold(plain(store.repo(slug).name))}: ${c.read} of ${n(c.files, 'document')} read, ${n(c.wordsRead, 'word')}${c.skipped ? `, ${c.skipped} skipped` : ''}${c.waiting ? `, ${c.waiting} waiting` : ''}${c.later ? `, ${c.later} for another day: tell your agent to read ${plain(store.repo(slug).name)} in full` : ''}.\n`);
+      for (const f of c.list) say(`  ${f.state === 'read' ? green('✓') : f.state === 'skipped' ? dim('-') : amber('·')} ${cut(f.rel, 60).padEnd(60)} ${dim(cut(f.state === 'waiting' ? (f.changed ? 'changed since it was read' : 'not read yet') : f.state === 'later' ? 'for another day' : `${f.why || flat(f.at).slice(0, 10)}${f.by ? `, ${flat(f.by)}` : ''}`, 60))}`);
+      if (c.left.length) { say(dim('\nLeft out:')); for (const l of c.left) say(dim(`  ${cut(`${l.path}${l.n > 1 ? ` (${l.n})` : ''}: ${l.why}`)}`)); }
+      return 0;
+    }
+    const p = at(); if (!p) { say('Onboarding has not begun. Any connected agent leads you through it: it asks first, and reads nothing without your yes.'); ui.next('/memtry-onboarding', 'typed into your agent'); return 0; }
+    say(progressLine() || 'Onboarding is done.'); if (p.projects.length) say();
+    for (const x of p.projects) say(`  ${bold(cut(x.name, 28).padEnd(28))} ${dim(`${x.read} of ${n(x.files, 'document')} read${x.skipped ? `, ${x.skipped} skipped` : ''}${x.changed ? `, ${x.changed} changed since` : ''}${x.later ? `, ${x.later} for another day` : ''}, ${n(x.saved, 'memory', 'memories')}`)}`);
+    const more = lookedAt()[0]; if (more) ui.next(`memtry onboarding ${more}`, 'every document of one project, and why some were left out');
+    return 0;
+  },
   async done(o) { const { change } = await import('./remember.mjs'); if (!o._[0]) throw fail('Give the id of the open item, the short code in [brackets].'); const r = change({ id: o._[0], action: 'done' }); say(`${green('Done')}: ${cut(r.others[0].text)}`); await undoHint(); return 0; },
   version() { say(version()); return 0; },
 
   async connect(o) {
     store.open(); installApp();
+    if (o.future) { store.updateSettings({ future: !o.off }); say(o.off ? 'Off. A new agent is only named, and connected when you say so.' : 'On. An agent you install later is connected by itself, each file backed up first. memtry connect --future --off takes this back.'); if (!o.off) { const l = await (await import('./newcomers.mjs')).welcome(); if (l.length) say(`${green('✓')} Connected now: ${l.join(', ')}`); } return 0; }
     if (!o._.length) { const l = await connectAll(o); if (l.length) ui.next('memtry open', 'see your brain'); return 0; }
     const c = await connects();
     for (const id of o._) {
@@ -386,7 +424,7 @@ const C = {
     say(`${dim('Last step, if you installed the command:')} ${blue(line)}`);
     return 0;
   },
-  async scan(o) { store.open(); ui.onStop(soFar); const r = await doScan(o); if (r?.queued) ui.next('/memtry-onboarding', 'in any connected agent: it writes down the decisions and reasons'); else if (r?.repos) ui.next('memtry open'); return 0; },
+  async scan(o) { store.open(); if (o.agreed) { await (await import('./begin.mjs')).runScan(); return 0; } ui.onStop(soFar); const r = await doScan(o); if (r?.queued) ui.next('/memtry-onboarding', 'in any connected agent: it writes down the decisions and reasons'); else if (r?.repos) ui.next('memtry open'); return 0; },
   async open(o) {
     store.open();
     const port = o.port === undefined ? undefined : Number(o.port);
@@ -660,6 +698,15 @@ const C = {
     tell(was ? 'The view is closed. It comes back with the next agent session or with memtry open. To keep it closed: memtry view off' : 'The view was not running.');
     return 0;
   },
+  async nudge(o) {
+    store.open(); const a = o.on ? 'on' : o.off ? 'off' : o._[0];
+    if (a && !['on', 'off'].includes(a)) throw fail('Type memtry nudge on, or memtry nudge off.');
+    if (a) store.updateSettings({ nudge: a === 'on' });
+    const is = store.open().settings.nudge !== false;
+    say(is ? 'On. When an agent did real work and saved nothing of it, it is reminded once, quietly, before it ends its turn.' : 'Off. Agents are not reminded to write back what they learned.');
+    ui.next(`memtry nudge ${is ? 'off' : 'on'}`, is ? 'if you would rather not' : 'to have it back');
+    return 0;
+  },
   async view(o) {
     store.open();
     const V = await import('./view.mjs'), want = o._[0] ?? (o.on ? 'on' : o.off ? 'off' : '');
@@ -792,17 +839,19 @@ const C = {
     } finally { if (tmp) fs.rmSync(tmp, { recursive: true, force: true }); }
     return 0;
   },
-  async 'install-app'() { store.open(); installApp(); try { const V = await import('./view.mjs'); if (V.running()) V.ensure(); } catch { /* the next agent session brings the new view */ } say(`${green('Memtry is up to date')}, version ${version()}. Agents use it from their next session.`); return 0; },
+  async 'install-app'() { store.open(); installApp(); try { const V = await import('./view.mjs'); if (V.running()) V.ensure(); } catch { /* the next agent session brings the new view */ } say(`${green('Memtry is up to date')}, version ${version()}. Agents use it from their next session.`);
+    try { const l = (await import('./connect/index.mjs')).check().filter((a) => !a.ok).map((a) => a.id); if (l.length) say(`This version can do more in ${n(l.length, 'agent')} once connected again: ${l.map((x) => blue(`memtry connect ${x}`)).join(', ')}`); } catch { /* memtry doctor says it too */ }
+    return 0; },
 };
 async function undoHint() { const { log } = await import('./history.mjs'); const c = log({ limit: 1 })[0]; if (c) ui.next(`memtry undo ${c.id}`, 'if that was a mistake'); }
 /** The options each command knows. Anything else is a typo, and a typo must not change what happens. */
-const FLAGS = ['view', 'vault', 'auto', 'manual', 'no-chats', 'clear', 'on', 'off', 'deep', 'print', 'no-browser', 'left-out', 'keep', 'allow', 'no', 'new', 'remove', 'bring-back', 'json'];
+const FLAGS = ['agreed', 'future', 'view', 'vault', 'auto', 'manual', 'no-chats', 'clear', 'on', 'off', 'deep', 'print', 'no-browser', 'left-out', 'keep', 'allow', 'no', 'new', 'remove', 'bring-back', 'json'];
 const SCAN = ['sources', 'left-out', 'keep'];
-const OPTIONS = { setup: ['agents', ...SCAN], private: ['no'], scan: SCAN, connect: ['agents'], open: ['port', 'no-browser'], recall: ['repo', 'deep'], brief: ['budget'], check: ['json'], remember: ['repo', 'new', 'kind', 'file', 'when', 'replaces', 'section', 'src', 'agent'], log: ['limit'], copy: ['repo', 'budget', 'print'], now: ['clear', 'on', 'off'], import: ['repo'], vault: ['about', 'where', 'value'], run: ['with'], share: ['out'], add: ['allow'], allow: ['no'], sync: ['remove', 'bring-back', 'auto', 'manual'], backup: ['no-chats'], uninstall: ['keep', 'vault'], view: ['on', 'off'], lan: ['off'], devices: ['view'], use: ['name'] };
+const OPTIONS = { setup: ['agents', ...SCAN], private: ['no'], scan: SCAN, connect: ['agents', 'future', 'off'], nudge: ['on', 'off'], open: ['port', 'no-browser'], recall: ['repo', 'deep'], brief: ['budget'], check: ['json'], remember: ['repo', 'new', 'kind', 'file', 'when', 'replaces', 'section', 'src', 'agent'], log: ['limit'], copy: ['repo', 'budget', 'print'], now: ['clear', 'on', 'off'], import: ['repo'], vault: ['about', 'where', 'value'], run: ['with'], share: ['out'], add: ['allow'], allow: ['no'], sync: ['remove', 'bring-back', 'auto', 'manual'], backup: ['no-chats'], uninstall: ['keep', 'vault'], view: ['on', 'off'], lan: ['off'], devices: ['view'], use: ['name'] };
 async function checkOptions(cmd, o) {
   const { distance } = await import('./text.mjs'), known = OPTIONS[cmd] ?? [];
   for (const [k, v] of Object.entries(o)) {
-    if (['_', 'rest', 'yes', 'help'].includes(k)) continue;
+    if (['_', 'rest', 'yes', 'help'].includes(k) || k === 'agreed' && cmd === 'scan') continue;
     if (!known.includes(k)) {
       const near = [...known, 'yes', 'help'].map((x) => [distance(k, x, 3), x]).sort((a, b) => a[0] - b[0])[0];
       throw fail(`"memtry ${cmd}" has no option --${flat(k)}.${near[0] <= 2 ? ` Did you mean --${near[1]}?` : known.length ? ` It knows: ${known.map((x) => `--${x}`).join(', ')}.` : ''} Nothing was changed.`);

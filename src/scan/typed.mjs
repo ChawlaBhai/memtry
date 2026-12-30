@@ -28,6 +28,7 @@ function untag(s) {
 const PROGRAM = [
   /^\s*This session is being continued from a previous conversation/i,
   /^\s*Caveat: The messages below/i,
+  /^\s*From Memtry, not from the person: /,
   /^\s*Base directory for this skill:/i,
   /^\s*Your task is to create a detailed summary/i,
   /^\s*This is the Gemini CLI\. We are setting up the context/i,

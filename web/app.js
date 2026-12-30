@@ -157,6 +157,11 @@ let wait, soon, trail, asked = 0;
 async function knock() {
   try { const s = await api('devices'), n = s.pending.length; if (n && n !== asked && here().page !== 'devices') toast(n === 1 ? `${s.pending[0].name} wants access to your brain.` : `${n} devices want access to your brain.`, { label: 'Answer', run: () => app.go('devices') }); asked = n; } catch { /* the page for it says more */ }
 }
+/** An agent that is new on this computer: said once, and connecting it stays a choice. */
+async function arrivals() {
+  if (document.documentElement.dataset.role && document.documentElement.dataset.role !== 'owner') return;
+  try { const { agents: l } = await api('newcomers'); if (!l.length) return; await api('newcomers', { ids: l.map((a) => a.id) }); toast(`${l.map((a) => a.name).join(' and ')} ${l.length === 1 ? 'is' : 'are'} new on this computer and not connected yet.`, { label: 'Connect', run: () => app.go('agents') }); } catch { /* another time */ }
+}
 function got(e) {
   clearTimeout(trail); trail = setTimeout(() => dispatchEvent(new Event('trail')), 500);
   if (e.type === 'devices') { dispatchEvent(new Event('devices')); knock(); }
@@ -186,7 +191,7 @@ try {
   await enter(); await app.refresh();
   app.brain = makeBrain({ onopen: (slug) => app.go('in/' + encodeURIComponent(slug)) });
   app.brain.set(app.map);
-  await show(); listen();
+  await show(); listen(); arrivals();
 } catch (e) {
   const [title, say, c] = e.status === 401 ? ['Open your brain from the terminal', 'Each link works once, so nobody else can use it. For a fresh one, type this:', 'open'] : ['Your brain could not be read', e.message, 'doctor'];
   // On another device there is no terminal to go back to: it asks the owner to be let in.

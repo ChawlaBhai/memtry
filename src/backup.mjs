@@ -12,7 +12,7 @@ import { today } from './md.mjs';
 const { fail } = store;
 export const BACKUP_FORMAT = 1;
 const TOP = ['repos', 'history', 'chats', 'state'];
-const KEEP = [/^brain\.json$/, /^repos\/[^/]+\/(?:repo\.json|[^/]+\.md)$/i, /^history\/(?:log\.jsonl|head\.json)$/, /^history\/objects\/[0-9a-f]{2}\/[0-9a-f]{38}$/, /^(?:inbox|queue|disputes)\.jsonl$/, /^chats\/index\.json$/, /^chats\/[\w.-]+\/[\w.-]+\.jsonl\.gz$/, /^vault\.json$/, /^state\/(?:repeated|pairs)\.json$/, /^state\/recalls\.jsonl$/];
+const KEEP = [/^brain\.json$/, /^repos\/[^/]+\/(?:repo\.json|[^/]+\.md)$/i, /^history\/(?:log\.jsonl|head\.json)$/, /^history\/objects\/[0-9a-f]{2}\/[0-9a-f]{38}$/, /^(?:inbox|queue|disputes)\.jsonl$/, /^chats\/index\.json$/, /^chats\/[\w.-]+\/[\w.-]+\.jsonl\.gz$/, /^vault\.json$/, /^state\/(?:repeated|pairs|reading|onboarding|worth)\.json$/, /^state\/recalls\.jsonl$/];
 const LIMIT = 350_000_000; // one JSON document has to fit in memory, twice
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 const stateFile = () => path.join(store.home(), 'state', 'backup.json');

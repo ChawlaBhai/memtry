@@ -146,8 +146,8 @@ test('session end: a deploy that was run is written down, one that failed is not
 
 test('onboarding asks for the empty sections', async () => {
   assert.ok(gaps('lamp').some((s) => s.key === 'live')); await onboard.fill([{ repo: 'lamp', key: 'lamp', name: 'Lamp', score: 5, paths: [], gone: [], facts: [], files: [], chats: [], quotes: [], excerpts: [] }]);
-  const p = onboard.next({ by: 'codex' }); assert.match(p.text, /\(live\) What is live right now/); assert.ok(!p.text.includes('(owner) '));
-  const d = onboard.done({ id: p.id, by: 'codex', summary: 'A shop.' }); assert.match(d.text, /lamp: Live \(section "live"\)/);
+  const p = (await onboard.next({ by: 'codex' })); assert.match(p.text, /\(live\) What is live right now/); assert.ok(!p.text.includes('(owner) '));
+  const d = (await onboard.done({ id: p.id, by: 'codex', summary: 'A shop.' })); assert.match(d.text, /How does a new version of Lamp go out[\s\S]*section "commands"/);
 });
 test('the terminal: brief, check, remember --section', async () => {
   const run = (...a) => spawnSync(process.execPath, [bin, ...a], { encoding: 'utf8', env: process.env, cwd: tree });
