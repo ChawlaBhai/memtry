@@ -1,0 +1,18 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { brain } from './brain.mjs';
+import { planted, lookalikes, elsewhere } from './planted.mjs';
+const tmp = fs.mkdtempSync(path.join(process.env.MEMTRY_TEST_TMP || os.tmpdir(), 'memtry-planted-'));
+process.env.MEMTRY_HOME = tmp;
+const store = await import('../../src/store.mjs'), { remember } = await import('../../src/remember.mjs');
+store.open();
+const full = brain().find((r) => r.slug === 'schoolbus').memories;
+let n = 0;
+const repo = () => { const { slug } = store.createRepo({ name: `Shop ${String.fromCharCode(97 + Math.floor(n / 26))}${String.fromCharCode(97 + n++ % 26)}` }); store.write(full.map((m) => ({ op: 'add', repo: slug, memory: m }))); return slug; };
+const both = ([a, b], two) => { const r = repo(); const first = remember({ text: a, repo: r }); const x = remember({ text: b, repo: two ? repo() : r }); return { a, b, first: first.status, status: x.status, right: x.others.some((o) => o.text === a), wrong: x.others.filter((o) => o.text !== a).map((o) => o.text) }; };
+const P = planted.map((p) => both(p)), L = lookalikes.map((p) => both(p)), E = elsewhere.map((p) => both(p, true));
+export const found = P.filter((x) => x.status === 'clash' && x.right).length, noisy = [...L, ...E].filter((x) => x.status === 'clash' || x.first === 'clash');
+console.log(`Planted contradictions found ${found}/${P.length}; look-alikes wrongly flagged ${noisy.length}/${L.length + E.length}`);
+if (process.argv.includes('-v')) console.log(P.filter((x) => !(x.status === 'clash' && x.right) || x.wrong.length), noisy);
+fs.rmSync(tmp, { recursive: true, force: true });

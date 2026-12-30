@@ -1,0 +1,12 @@
+import { yes, updates, no, freshYes, freshNo } from './pairs.mjs';
+import { clash, isUpdate } from '../../src/text.mjs';
+import { repeat } from '../../src/remember.mjs';
+const both = (a, b) => clash(a, b) && clash(b, a);
+export const missed = yes.filter(([a, b]) => !both(a, b));
+export const missedUpdates = updates.filter(([a, b]) => !clash(a, b) || !isUpdate(b));
+export const wrong = no.filter(([a, b]) => clash(a, b) || clash(b, a));
+export const swallowed = [...yes, ...updates, ...no].filter(([a, b]) => [repeat(a, b), repeat(b, a)].some((r) => r && r !== 'over'));
+console.log(`Clashes found ${yes.length - missed.length}/${yes.length}, updates ${updates.length - missedUpdates.length}/${updates.length}, false alarms ${wrong.length}/${no.length}, wrongly taken for repeats ${swallowed.length}`);
+export const fresh = { found: freshYes.filter(([a, b]) => both(a, b)).length, of: freshYes.length, wrong: freshNo.filter(([a, b]) => clash(a, b)).length, ofNo: freshNo.length };
+console.log(`Fresh pairs (5/10 and 1/10 before one round of widening): found ${fresh.found}/${fresh.of}, false alarms ${fresh.wrong}/${fresh.ofNo}`);
+if (process.argv.includes('-v')) console.log({ missed, missedUpdates, wrong, swallowed });
