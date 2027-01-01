@@ -1,20 +1,23 @@
 // The Markdown on disk. Every line that isn't changed comes back byte for byte, whatever its line endings.
 import { createHash } from 'node:crypto';
-import { visible } from './text.mjs';
+import { uncommented, visible } from './text.mjs';
 
 export const HEADING_FOR = { fact: 'Facts', rule: 'Rules', preference: 'Preferences', decision: 'Decisions', task: 'To do', dropped: 'Dropped', story: 'Story' };
 export const KINDS = Object.keys(HEADING_FOR);
 const KIND_OF = Object.fromEntries(Object.entries(HEADING_FOR).map(([k, h]) => [h.toLowerCase(), k]));
 export const SRCS = ['said', 'seen', 'guess'];
 
-const NOTE = /[ \t]*<!--\s*([mf]):([a-zA-Z0-9]+)((?:\s+[a-z]+:[^\s>]*)*)\s*-->/;
+const NOTE = /(?<![ \t])[ \t]*<!--\s*([mf]):([a-zA-Z0-9]+)((?:\s+[a-z]+:[^\s>]*)*)\s*-->/;
 const enc = (v) => encodeURIComponent(String(v)).replace(/%(2F|3A|40|2C|2B)/g, (x) => decodeURIComponent(x)).replace(/--/g, '%2D%2D');
 const dec = (v) => { try { return decodeURIComponent(v); } catch { return v; } };
 
+/** Words in which nothing opens or closes one of our comments. A blank goes in; taking marks out could join what is left into a new one. */
+export const unmarked = (s) => s.replace(/<!--/g, '<! --').replace(/-->/g, '-- >');
+
 /** One clean line: no breaks, nothing unseen, nothing that could close or open our comment. `max` is for what comes in new; what a file holds already is taken as it is (Infinity). */
 export function clean(s, max = 4000) {
-  s = visible(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim()
-    .replace(/<!--/g, '<! --').replace(/-->/g, '-- >').replace(/^(?:[-*+]\s+)+/, '');
+  s = unmarked(visible(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim())
+    .replace(/^(?:[-*+]\s+)+/, '');
   if (s.length > max) throw Object.assign(new Error(`That is ${s.length} characters. One memory holds up to ${max}. Split it into smaller ones.`), { status: 413, expected: true });
   return s;
 }
@@ -241,7 +244,7 @@ export function prose(doc) {
     if (n.t === 'h') { heading = n.title; continue; }
     if (n.t !== 'raw') continue;
     for (const p of n.s.replace(/^\ufeff?---\r?\n[\s\S]*?\n---\r?\n/, '').split(/\r?\n\s*\r?\n/)) {
-      const t = p.replace(/<!--[\s\S]*?-->/g, '').replace(/^#\s.*$/gm, '').replace(/\s+/g, ' ').trim();
+      const t = uncommented(p).replace(/^#\s.*$/gm, '').replace(/\s+/g, ' ').trim();
       if (t.length < 12) continue;
       for (let i = 0; i < t.length; i += 700) out.push({ heading, text: t.slice(i, i + 700) });
     }

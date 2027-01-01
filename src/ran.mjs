@@ -35,7 +35,7 @@ const LEAD = /^(?:(?:npx|bunx|pnpx)\s+(?:(?:-y|--yes)\s+)?|(?:pnpm dlx|yarn dlx|
 const IDLE = /(?:^|\s)(?:--dry-run|--dryrun|--help|-h|--local|--check|--delete|-d)(?=\s|=|$)/;
 const KINDS = [
   ['push', 'now', 'Last push', /^git\s+(?:-C\s+\S+\s+)?push\b(?!.*\s:\S)(?!.*\s-n\b)/],
-  ['migrate', 'now', 'Last migration', /^wrangler\s+d1\s+migrations\s+apply\b.*\s--remote\b|^prisma\s+migrate\s+deploy\b|^supabase\s+db\s+push\b|^drizzle-kit\s+(?:migrate|push)\b|^(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:db[:_-])?migrat\w*(?:[:_-]\w+)*(?=\s|$)/],
+  ['migrate', 'now', 'Last migration', /^wrangler\s+d1\s+migrations\s+apply\b.*\s--remote\b|^prisma\s+migrate\s+deploy\b|^supabase\s+db\s+push\b|^drizzle-kit\s+(?:migrate|push)\b|^(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:db[:_-])?migrat\w*(?:[:-]\w+)*(?=\s|$)/],
   ['version', 'now', 'Version raised', /^(?:npm|pnpm|yarn)\s+version\s+(?!--)\S+/],
   ['deploy', 'live', 'Last deploy', /^vercel\b(?=.*\s--prod\b)|^wrangler\s+(?:pages\s+)?(?:deploy|publish)\b|^netlify\s+deploy\b(?=.*\s(?:--prod|-p)\b)|^firebase\s+deploy\b|^fly(?:ctl)?\s+deploy\b|^(?:npm|pnpm|yarn)\s+publish\b|^gh\s+release\s+create\b|^(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:deploy|release|publish)(?:[:_-][\w:-]+)?(?=\s|$)|^eas\s+(?:submit|update)\b/],
 ];

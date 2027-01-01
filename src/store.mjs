@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { findSecrets, buildIndex, mask, visible } from './text.mjs';
 import * as md from './md.mjs';
@@ -581,7 +581,7 @@ export function noticeEdits(rels) {
 
 // ------------------------------------------------------------------ write
 
-export const newId = () => { let s = ''; while (s.length < 6) s += (randomBytes(1)[0] % 36).toString(36); return s; };
+export const newId = () => { let s = ''; while (s.length < 6) s += randomInt(36).toString(36); return s; };
 
 /**
  * The only way brain content changes. Everything in `changes` lands together or not at all.
@@ -661,7 +661,7 @@ function writeOnce(changes, { by = 'you', why = '', more, asIs = false } = {}) {
       if (!m || !md.items(doc(m.repo, 'm').d).some((x) => x.id === c.id)) throw fail(`There is no memory with the id ${c.id}. It may have been changed or removed already.`, 404);
       return m.repo;
     };
-    const tidyMem = (m) => ({ ...m, text: md.clean(mask(md.clean(m.text, Infinity)), Infinity), kind: md.KINDS.includes(m.kind) ? m.kind : 'fact', src: md.SRCS.includes(m.src) ? m.src : 'said', by: mask(String(m.by || by)).slice(0, 60), at: m.at || md.today(), tags: (m.tags ?? []).map((t) => mask(md.clean(t, Infinity)).replace(/,/g, ' ')), ...(m.link ? { link: mask(String(m.link)).slice(0, 400) } : {}), lines: m.lines ? visible(mask(m.lines)).replace(/<!--|-->/g, '') : undefined });
+    const tidyMem = (m) => ({ ...m, text: md.clean(mask(md.clean(m.text, Infinity)), Infinity), kind: md.KINDS.includes(m.kind) ? m.kind : 'fact', src: md.SRCS.includes(m.src) ? m.src : 'said', by: mask(String(m.by || by)).slice(0, 60), at: m.at || md.today(), tags: (m.tags ?? []).map((t) => mask(md.clean(t, Infinity)).replace(/,/g, ' ')), ...(m.link ? { link: mask(String(m.link)).slice(0, 400) } : {}), lines: m.lines ? md.unmarked(visible(mask(m.lines))) : undefined });
 
     const fits = (text, max) => { if (!asIs && text) md.clean(text, max); };
     for (const c of changes) {

@@ -90,7 +90,7 @@ test('killed at random moments, many times: every acknowledged write survives an
   await Promise.all(Array.from({ length: 4 }, async (_, k) => {
     for (let i = 0; i < 5; i++) await new Promise((ok) => {
       const c = spawn(process.execPath, ['--input-type=module', '-e', `const s=await import(${JSON.stringify(src('store.mjs'))});for(let n=0;;n++){const t='p${k} r${i} n'+n;s.write({op:'add',repo:'storm',memory:{text:t}});process.stdout.write(t+'\\n')}`], { env: process.env });
-      let out = ''; c.stdout.on('data', (d) => (out += d)); setTimeout(() => c.kill('SIGKILL'), 250 + Math.random() * 500);
+      let out = ''; c.stdout.on('data', (d) => (out += d)); c.stdout.once('data', () => setTimeout(() => c.kill('SIGKILL'), Math.random() * 500)); // the clock starts with the first write, however slow the computer is
       c.on('close', () => { out.split('\n').slice(0, -1).forEach((t) => said.add(t)); ok(); });
     });
   }));

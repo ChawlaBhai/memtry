@@ -1,12 +1,22 @@
+<p align="center"><img src="web/icon.svg" width="72" alt=""></p>
 <h1 align="center">Memtry</h1>
-<p align="center"><b>Tell one agent. They all know.</b><br>One brain on your own computer, shared by Claude Code, Codex, Cursor, Gemini CLI and nine more.</p>
-<p align="center"><a href="https://memtry.vercel.app">Website</a> · <a href="https://memtry.vercel.app/docs">Docs</a> · <a href="https://memtry.vercel.app/changelog">Changelog</a> · <a href="#keep-it-safe">Keep it safe</a> · <a href="LICENSE">Apache 2.0</a></p>
+<p align="center"><b>Tell one agent. They all know.</b><br>One memory on your own computer, shared by Claude Code, Codex, Cursor, Gemini CLI and nine more.</p>
+<p align="center">
+<a href="https://github.com/ChawlaBhai/memtry/actions/workflows/test.yml"><img src="https://github.com/ChawlaBhai/memtry/actions/workflows/test.yml/badge.svg" alt="Tests"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/licence-Apache_2.0-ffaa00" alt="Licence: Apache 2.0"></a>
+<img src="https://img.shields.io/badge/macOS-Node_20_or_newer-5b4630" alt="macOS, Node 20 or newer">
+</p>
+<p align="center"><a href="https://memtry.vercel.app">Website</a> · <a href="https://memtry.vercel.app/docs">Docs</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="AGENTS.md">For agents</a> · <a href="SECURITY.md">Security</a></p>
 
-<img src="https://memtry.vercel.app/desk.jpg" alt="The Memtry view in a browser: projects around one brain, and what each agent just saved or looked up">
+<img src="docs/media/hero.webp" width="100%" alt="Three steps. In Claude Code a person says: never deploy on a drop day. The note appears in Memtry’s view of the brain. Later, in a new Codex chat, the person asks whether they can deploy today, and Codex is handed that rule with the question.">
 
-You explain your project to Claude Code on Monday. On Tuesday Codex asks you the same things. On Wednesday a fresh chat deploys from the wrong folder, because the one that knew better is closed.
+<sub>One real run on an invented brain: the command, the view and the note that Codex gets are Memtry’s own. A script stands in for the two agents, and typing and pauses are shortened.</sub>
 
-Memtry ends that. It teaches itself your projects once, hands every agent the few notes that fit the task, and writes down what they learn.
+AI coding agents forget. You explain your project to Claude Code on Monday. On Tuesday Codex asks you the same things. On Wednesday a fresh chat deploys from the wrong folder, because the one that knew better is closed.
+
+Memtry is a small program that remembers for all of them. It learns your projects once, hands every agent the few notes that fit the task, and writes down what they learn. The notes are text files in a folder on your computer.
+
+## Install
 
 ```
 npx https://memtry.vercel.app/get
@@ -14,7 +24,9 @@ npx https://memtry.vercel.app/get
 
 Node 20 or newer. Built and tested on macOS; it is made to run on Linux too, so tell us if it doesn't. Windows is not tested yet.
 
-It finds your agents and asks before it connects each one. Then open any of them and work: the first one offers to learn your projects.
+It finds your agents and asks before it connects each one. Then open any of them and work: the first one offers to learn your projects. `memtry uninstall` takes it all out again.
+
+Rather read the code first? It has no packages and no build step: clone this repository and run `node bin/memtry.mjs`.
 
 ## What changes for you
 
@@ -39,6 +51,10 @@ Half a task in Claude Code, limit reached? Open Codex in the same folder and say
 
 ## Teaching it once
 
+<img src="docs/media/onboarding.webp" width="100%" alt="The first screen of the view while an agent reads five projects: a list shows how many documents of each are read and how many notes were written, and the brain fills with points of light.">
+
+<sub>Five invented projects being read, sped up. A script makes the calls that an agent makes.</sub>
+
 This is the one long talk, so that you don't have it again with every new agent. The first agent you open after setup offers it by itself. Say yes, or type `/memtry-onboarding` whenever it suits you. Stop whenever you like: any agent carries on where the last one stopped.
 
 1. **Your yes comes first.** The agent names the folders and old chats it would read, and what is never opened: `.env` files, keys, password files, mail, photos, the code of others. Strike out what you like. Without a yes nothing is read.
@@ -60,7 +76,19 @@ A brain is only as good as the reading: an agent can still misread a paper or mi
 - **A new agent on your computer** is named once, in the view and to the agent you work with, with the command that connects it. Nothing is connected without your yes; `memtry connect --future` says yes for later ones too.
 - **Nothing is lost.** Every change has a name, a date and an undo: `memtry log`, `memtry undo`.
 
+## Every note says where it came from
+
+<img src="docs/media/you.jpg" width="100%" alt="The page You: how many notes make up the person, and what every agent must do. Under each rule stands who said it, which agent kept it and how long ago.">
+
+<sub>The page about you, of an invented person. Under each note: said by you, seen in a file or guessed, which agent kept it, and when.</sub>
+
+You said it, a file says it, or an agent guessed it: that stays on the note, with the date and the agent that kept it. A guess waits for your yes.
+
 ## How each agent recalls
+
+<img src="docs/media/recall.jpg" width="100%" alt="The search page. The question is: can I deploy the new cart today? On the left are the exact words an agent would be handed, each note with its date; on the right is why each one was picked.">
+
+<sub>Type what you would type to an agent, and see the exact notes it would be handed, and why those. In a terminal: <code>memtry recall "can I deploy the new cart today?"</code></sub>
 
 | | |
 |---|---|
@@ -70,6 +98,25 @@ A brain is only as good as the reading: an agent can still misread a paper or mi
 | When it thinks of it, or you ask | Zed, Claude Desktop |
 
 Any other agent that speaks MCP can use `memtry mcp`.
+
+## The view
+
+<img src="docs/media/brain.jpg" width="100%" alt="The brain in the view on a computer and on a phone: projects as clusters of light around one sun called You, and a list of what each agent saved or was handed.">
+
+<sub>The same invented brain on a computer and at the size of a phone.</sub>
+
+The first screen is the brain and nothing else: beside it you see, as it happens, which agent saved what in which project, and which agent asked what and was handed which notes. Projects, You, Search, To settle, History and Agents are one tap away.
+
+- **It is there whenever agents work.** The view starts in the background together with the memory server, and stays when the agent closes. `memtry open` only points your browser at it. `memtry stop` closes it until the next agent session; `memtry view off` keeps it closed. It listens on this computer only (127.0.0.1) and does nothing while no page is open.
+- **Every change is a version.** History shows who changed what and when, with the words before and after, for one project or the whole brain. From there you can undo a change, bring one note back to an earlier wording, or bring a whole project back to how it was. Each asks first, and each is a new version itself, so nothing is lost.
+
+<table>
+<tr>
+<td width="33%"><img src="docs/media/playbook.jpg" alt="The page of one project with its playbook: working copy, commands, what is live, hard rules"><br><sub><b>A project.</b> How to work on it, filled from its own files.</sub></td>
+<td width="33%"><img src="docs/media/history.jpg" alt="The history page: every change with its time, the agent that made it and the words"><br><sub><b>History.</b> Every change, by whom, with a way back.</sub></td>
+<td width="33%"><img src="docs/media/settle.jpg" alt="The page To settle: something the person said many times, with the dates and the choice to tell every agent"><br><sub><b>To settle.</b> What you keep repeating, and notes that disagree.</sub></td>
+</tr>
+</table>
 
 ## Your brain is a folder
 
@@ -97,13 +144,6 @@ An agent that has never seen a project needs more than what you decided. It need
 - `memtry brief kite` gives an agent the lot in one answer: playbook, rules, decisions, open work, and which sections are still empty. A session starts with one line that points there, not with the whole page.
 - `memtry check` gives every project a score out of 100, and `memtry check kite` says what an agent would still have to ask: how to test, how to release, files that are only on this computer, notes that don't agree. The score is what is known, not a promise that it works.
 - **What was really run** is noted for Claude Code only: a deploy, push, migration or version bump that ended without an error. The chat files of other agents don't say reliably how a command ended, so nothing is guessed there. Work done by subagents is not seen either.
-
-## The view
-
-The first screen is the brain and nothing else: beside it you see, as it happens, which agent saved what in which project, and which agent asked what and was handed which notes. Projects, You, Search, To settle, History and Agents are one tap away.
-
-- **It is there whenever agents work.** The view starts in the background together with the memory server, and stays when the agent closes. `memtry open` only points your browser at it. `memtry stop` closes it until the next agent session; `memtry view off` keeps it closed. It listens on this computer only (127.0.0.1) and does nothing while no page is open.
-- **Every change is a version.** History shows who changed what and when, with the words before and after, for one project or the whole brain. From there you can undo a change, bring one note back to an earlier wording, or bring a whole project back to how it was. Each asks first, and each is a new version itself, so nothing is lost.
 
 ## Other devices on the same network
 
@@ -147,14 +187,26 @@ memtry lan off        close it, and take every device out
 - Passwords and keys it recognises are left out of notes. A secret with no hint beside it can slip through, so keep those in `memtry vault add`, which uses your system's keychain.
 - `memtry disconnect` takes it out of an agent and restores that agent's settings. What you added yourself stays.
 
+## How it is built
+
+Plain Node.js, no packages, no build step. `bin/memtry.mjs` is the way in, `src/` holds the program, `web/` the view, `test/` more than 300 tests. Agents reach it through their own hooks and through MCP. [AGENTS.md](AGENTS.md) has the map, the commands and the rules, for people as well.
+
 ## Take part
 
-The code is on [GitHub](https://github.com/ChawlaBhai/memtry): plain Node.js, no packages, no build step. `npm test` runs every test in a throwaway home folder, never on your own brain; the tests of the view need Google Chrome and skip themselves without it. Each release is one commit there. Open an issue before a big change, so nobody works for nothing. What you send in comes under the same licence.
+`npm test` runs every test in a throwaway home folder, never on your own brain. [CONTRIBUTING.md](CONTRIBUTING.md) says how to begin, and [docs/GOOD-FIRST-ISSUES.md](docs/GOOD-FIRST-ISSUES.md) has small things that are really needed. Open an issue before a big change, so nobody works for nothing. What you send in comes under the same licence.
+
+Found a security bug? Report it in private, see [SECURITY.md](SECURITY.md), and never send a real password or key.
+
+## What it does not do
+
+- It does not make an agent obey. A note is background; the agent still decides, and can still be wrong.
+- It does not know what nobody wrote down or said. `memtry check` lists what is missing.
+- Zed and Claude Desktop have no hooks, so they look things up only when they think of it or you ask.
+- It does not catch every secret. Passwords and keys it recognises are left out; keep them in `memtry vault add`.
+- It is not a team product: one person, one brain, on their own computers.
 
 ## Licence
 
 [Apache 2.0](LICENSE). Use it, change it, build on it, also for paid work. Keep the notices, and say which files you changed. The name Memtry and its logo are not part of that, see [NOTICE](NOTICE).
-
-Found a security bug? Write to bidi13bhai+support@gmail.com before you post it anywhere, and never send a real password or key.
 
 Made by Bidi Bhai at [trashbid.lol](https://www.trashbid.lol).

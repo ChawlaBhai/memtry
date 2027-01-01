@@ -5,7 +5,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import * as store from './store.mjs';
 import { clean, items, KINDS, parse, today } from './md.mjs';
-import { mask } from './text.mjs';
+import { mask, uncommented } from './text.mjs';
 
 const { fail } = store;
 const MAX = 1_000_000;
@@ -54,7 +54,7 @@ export function readPack(text, fallback = 'Borrowed') {
   for (const m of items(parse(text, 'pack'))) {
     const kind = /<!--\s*kind:(\w+)\s*-->/.exec(m.text)?.[1];
     let t;
-    try { t = clean(m.text.replace(/<!--[\s\S]*?-->/g, ''), 1500); } catch { continue; }
+    try { t = clean(uncommented(m.text), 1500); } catch { continue; }
     if (t && memories.length < 1500) memories.push({ text: t, kind: KINDS.includes(kind) ? kind : m.kind, heading: clean(m.heading, 80) || 'Notes' });
   }
   if (!memories.length) throw fail('There are no notes in that file. A pack is a Markdown file with lines that start with "- ".');

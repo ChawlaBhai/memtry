@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import * as store from './store.mjs';
-import { mask, maskAll } from './text.mjs';
+import { mask, maskAll, uncommented } from './text.mjs';
 import { Chat } from './scan/chat.mjs';
 import { entries, stream, eachItem } from './scan/zip.mjs';
 import { excerpts, pickQuotes } from './scan/index.mjs';
@@ -117,7 +117,7 @@ export function rulesIn(text) {
   const out = [];
   let heading = '', fence = false, item = null, front = /^---\r?\n/.test(text);
   const flush = () => { if (item) { const t = item.replace(/\s+/g, ' ').trim(); if (t.length >= 12 && t.length <= 1200 && !/:$/.test(t)) out.push({ text: t, heading }); } item = null; };
-  text.replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n/).forEach((l, i) => {
+  uncommented(text).split(/\r?\n/).forEach((l, i) => {
     if (front) { if (i && l.trim() === '---') front = false; return; }
     if (/^\s*(```|~~~)/.test(l)) { flush(); fence = !fence; return; }
     if (fence) return;

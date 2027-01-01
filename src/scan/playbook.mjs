@@ -7,7 +7,7 @@ import path from 'node:path';
 import { cleanRemote, gitDirs, hasGit, remoteKey, run } from './git.mjs';
 import { DEPLOYS, leftOut, NEWS, once, outside, sayOutside, scripts as told, standIn, STOPPERS, stops } from './needs.mjs';
 import { isSecretFile, liveLink, look, readSome, SAMPLE, TRANSLATED } from './draft.mjs';
-import { maskAll } from '../text.mjs';
+import { maskAll, uncommented } from '../text.mjs';
 
 const DAY = 864e5;
 const tilde = (p) => { const h = os.homedir(); return p === h || p.startsWith(h + path.sep) ? '~' + p.slice(h.length) : p; };
@@ -103,7 +103,7 @@ const NAME = /\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/g;
 const RUNS = /^(?:\$\s+|%\s+|>\s+)?(?:sudo |time |env |export )?(?:[A-Z][A-Z0-9_]*=\S*\s+)*(?:npm|npx|pnpm|pnpx|yarn|bunx?|node|deno|git|gh|cd|python3?|pip3?|pipx|uvx?|poetry|cargo|rustup|go|make|cmake|docker|docker-compose|wrangler|vercel|netlify|firebase|flyctl|fly|supabase|adb|curl|brew|psql|sqlite3|bash|sh|zsh|java|javac|kotlinc|gradle|xcodebuild|xcrun|swift|open|cp|mv|mkdir|ls|cat|export|source|echo|ssh|scp|rsync|terraform|kubectl|php|composer|ruby|bundle|rails|flutter|dart|expo|eas|tsx?|tsc|vitest|jest|playwright|prisma|drizzle-kit|\.{1,2}\/\S*[^/\s]|~\/\S*[^/\s]|\/\S*[^/\s]|[A-Z][A-Z0-9_]*=\S+$)(?=\s|$)/;
 /** [{head, cmds:[{cmd, note}]}]: the command blocks of a Markdown file, fenced or indented, under the heading they stand in. */
 export function blocks(text) {
-  const out = [], lines = text.replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n/);
+  const out = [], lines = uncommented(text).split(/\r?\n/);
   let head = '', buf = null, fence = '', lang = '';
   const close = () => {
     if (buf) {

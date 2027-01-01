@@ -1,0 +1,32 @@
+name: Something is broken
+description: Memtry, an agent connected to it, or the view does not do what it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please take real names, notes, passwords and keys out of what you paste here.
+        If somebody could read or change a brain that is not theirs, report it in the Security tab instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to see it
+      placeholder: |
+        1. memtry remember "..."
+        2. Open a new chat in ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: Where
+      description: What `memtry doctor` prints, your system and Node version, and which agent in which version
+    validations:
+      required: true

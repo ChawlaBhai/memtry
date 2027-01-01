@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: A security problem
+    url: https://github.com/ChawlaBhai/memtry/security/advisories/new
+    about: Report it in private, never as an open issue.
+  - name: How do I use it?
+    url: https://memtry.vercel.app/docs
+    about: The docs explain every command.

@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { words, flat, isMachine, isPart, stem } from './names.mjs';
-import { hidePeople } from '../text.mjs';
+import { hidePeople, uncommented as noComments } from '../text.mjs';
 
 const SKIP = /^(node_modules|bower_components|vendor|Pods|dist|build|out|target|coverage|venv|env|__pycache__|DerivedData|site-packages|tmp|temp|cache|logs?)$/i;
 const MEDIA = /\.(png|jpe?g|webp|gif|svg|avif|heic|mp4|mov|webm|mkv|mp3|wav|m4a|ogg|pdf|pptx?|fig|psd|ai|blend|glb)$/i;
@@ -65,18 +65,18 @@ const LINKS = /<a\b[^>]*>[\s\S]*?<\/a>|!?\[(?:!\[[^\]]*\]\([^)]*\)|[^\]])*\]\([^
 /** "Open the site · Studio · Extension": links beside each other, or one label with an address. They tell nothing. */
 const onlyLinks = (line) => {
   const rest = line.replace(LINKS, ' '), links = rest !== line;
-  if (links && (rest.replace(/<[^>]+>/g, '').match(/\p{L}{2,}/gu) || []).length < 2) return true;
-  return /^[\W_]*[\p{L} ]{2,30}[\W_]*:[\W_]*(?:<[^>]+>|\[[^\]]*\]\([^)]*\)|(?:https?:\/\/)?[\w-]+(?:\.[\w-]+)+(?:\/\S*)?)[\W_]*$/iu.test(line);
+  if (links && (rest.replace(/<[^<>]+>/g, '').match(/\p{L}{2,}/gu) || []).length < 2) return true;
+  return line.length < 500 && /^[\W_]*[\p{L} ]{2,30}[\W_]*:[\W_]*(?:<[^>]+>|\[[^\]]*\]\([^)]*\)|(?:https?:\/\/)?[\w-]+(?:\.[\w-]+)+(?:\/\S*)?)[\W_]*$/iu.test(line);
 };
 /** Title and first real paragraph of a Markdown file. */
 export function readme(text) {
   let title = '', about = '', fence = false;
-  text = text.replace(/<!--[\s\S]*?-->/g, '').replace(/<h1\b[^>]*>([\s\S]{1,200}?)<\/h1>/gi, (_, t) => `\n# ${t.replace(/\s+/g, ' ').trim()}\n\n`).replace(/<(?:a|img|source|picture|p|div)\b[^<>]*>/gi, (t) => t.replace(/\n/g, ' '));
+  text = noComments(text).replace(/<h1\b[^<>]*>([\s\S]{1,200}?)<\/h1>/gi, (_, t) => `\n# ${t.replace(/\s+/g, ' ').trim()}\n\n`).replace(/<(?:a|img|source|picture|p|div)\b[^<>]*>/gi, (t) => t.replace(/\n/g, ' '));
   for (const raw of text.split(/\r?\n/)) {
     if (/^\s*(```|~~~)/.test(raw)) { fence = !fence; continue; }
     if (fence) continue;
     if (!/^\s*#/.test(raw) && onlyLinks(raw)) { if (about) break; continue; }
-    const l = raw.replace(/<[^>]+>/g, '').replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').trim();
+    const l = raw.replace(/<[^<>]+>/g, '').replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').trim();
     if (!l) { if (about) { if (about.length >= 20) break; about = ''; } continue; }
     const h = l.match(/^#\s+(.+)/);
     if (h && !title) { title = h[1].replace(/[*_`#]/g, '').trim(); continue; }
@@ -102,7 +102,7 @@ const LIVE = /\b(?:live|deployed|in production|production|hosted (?:at|on))\b/i,
 const NOT_OURS = /\b(?:inspired|credits?|thanks|based on|clone of|rebuild of|copy of|original|reference|docs|documentation|tutorial|video|badge|license|alternative|powered by|built with)\b/i;
 /** The address a README plainly gives as the live one. Any other link in it proves nothing. */
 export function liveLink(text, ours) {
-  for (const line of text.replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n/)) {
+  for (const line of noComments(text).split(/\r?\n/)) {
     if (!/https?:\/\//.test(line)) continue;
     const found = [];
     for (const m of line.matchAll(/\[([^\]]*)\]\((https?:\/\/[^)\s]+)/g)) found.push([m[1], m[2]]);
@@ -118,7 +118,7 @@ export function liveLink(text, ours) {
 const uncommented = (t) => t.replace(/^\s*#.*$|(?<!:)\/\/.*$/gm, '');
 const address = (h) => (h && /^[\w-]+(?:\.[\w-]+)+$/.test(h) && usable(`https://${h}`) ? `https://${h}` : '');
 /** The person's own words in an instruction file, without what a tool put there or a line that points to another file. */
-const isStub = (t) => t.replace(/<!--\s*BEGIN:?\s*([\w:-]+)[\s\S]*?END:?\s*\1\s*-->/g, '').replace(/<!--[\s\S]*?-->/g, '').replace(/^\s*@\S+\s*$/gm, '').replace(/^#.*$/gm, '').trim().length < 30;
+const isStub = (t) => noComments(t.replace(/<!--\s*BEGIN:?\s*([\w:-]+)[\s\S]*?END:?\s*\1\s*-->/g, '')).replace(/^\s*@\S+\s*$/gm, '').replace(/^#.*$/gm, '').trim().length < 30;
 
 /** What stands in a folder. With `fresh`, a branch nobody has open: its files as git lists them. */
 function content(root, fresh) {

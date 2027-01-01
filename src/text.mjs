@@ -650,11 +650,20 @@ export function closest(text, list, limit = 4) {
 const UNSEEN = /[\u00ad\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufff9-\ufffb\u{e0000}-\u{e0fff}]|(?!^)\ufeff|(?<=[!-~])[\u200c\u200d]+(?=[!-~])/gu;
 /** The text without characters that nobody can see. */
 export const visible = (s) => String(s ?? '').replace(UNSEEN, '');
+/** The text without <!-- comments -->. One walk from front to back, however many of them never close. */
+export function uncommented(s) {
+  let out = '', at = 0;
+  for (;;) {
+    const a = s.indexOf('<!--', at), b = a < 0 ? -1 : s.indexOf('-->', a + 4);
+    if (b < 0) return out + s.slice(at);
+    out += s.slice(at, a); at = b + 3;
+  }
+}
 
 const digitAndLetter = (v) => /\d/.test(v) && /\p{L}/u.test(v);
 const strong = (v) => digitAndLetter(v) && /[^\p{L}\p{M}\p{N}\-_./:]/u.test(v) && !/^(?:\/|#[0-9a-f]{3,8}$)/i.test(v); // Monsoon!2025
 /** Words strung together, not something a machine made. */
-const wordy = (v) => v.split(/[-_./+]/).every((w) => /^(?:[a-z]{0,24}\d{0,8}|\d+[a-z]{0,2}|[A-Z]?[a-z]+(?:[A-Z][a-z]+)*\d{0,4})$/i.test(w) && !/^[0-9a-f]{12,}$/i.test(w));
+const wordy = (v) => v.split(/[-_./+]/).every((w) => /^(?:[a-z]{0,24}\d{0,8}|\d+[a-z]{0,2}|[a-z]+\d{0,4})$/i.test(w) && !/^[0-9a-f]{12,}$/i.test(w));
 const few = (v, most) => { const w = v.toLowerCase().split(/[^a-z]+/).filter(Boolean); return w.filter((x) => STOP.has(x)).length <= most && new Set(w).size > w.length * 0.7; };
 /** A made-up stand-in, or a piece of code, where a secret would be. */
 const STANDS = /^(?:change-?_?(?:me|this|it)|replace-?_?me|placeholder|to-?do|tbd|(?:your|insert|enter|replace|example|sample|dummy|put|change)(?:[-_](?:your|my|the|a|an|api|key|here|token|secret|password|goes|this|with|me|access|client|id|app|real|own|value|it|in|string|random|strong|long|new|one))+)$/i;
@@ -867,7 +876,7 @@ export function findSecrets(s) {
     const v = m[0];
     if (/^(?:sha\d{3}-|0x[0-9a-fA-F]{40}$|Qm[1-9A-HJ-NP-Za-km-z]{44}$)/.test(v)) continue; // a checksum in a lockfile, the address of a public file
     if (!/[a-z]/.test(v) || !/[A-Z]/.test(v) || (v.match(/\d/g) ?? []).length < 3 || /^[0-9a-f-]+$/i.test(v)) continue;
-    if (v.split(/[-_]/).every((w) => /^([A-Z]?[a-z]+|[A-Z]+|\d+)$/.test(w)) || /^(?:[A-Z]?[a-z]+|[A-Z]+(?![a-z])|\d{1,4})+$/.test(v) && (v.match(/[A-Z]?[a-z]{3,}/g) ?? []).join('').length > v.length * 0.6 || entropy(v) < 4) continue;
+    if (v.split(/[-_]/).every((w) => /^([A-Z]?[a-z]+|[A-Z]+|\d+)$/.test(w)) || /^[A-Za-z\d]+$/.test(v) && (v.match(/[A-Z]?[a-z]{3,}/g) ?? []).join('').length > v.length * 0.6 || entropy(v) < 4) continue;
     add('key', m.index, m.index + v.length);
   }
   spans.sort((a, b) => a.start - b.start || b.end - a.end);
