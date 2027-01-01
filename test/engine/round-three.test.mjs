@@ -17,7 +17,7 @@ test('an editor that saves while Memtry writes loses nothing', { timeout: 80_000
   const code = `const R=await import(${JSON.stringify(src('remember.mjs'))});for(let i=0;i<25;i++)R.remember({text:'Robot '+process.argv[1]+' wrote line '+i+' about crate '+i*7,repo:'race'});`;
   const kids = [1, 2].map((n) => new Promise((ok) => spawn(process.execPath, ['--input-type=module', '-e', code, `r${n}`], { env: process.env, stdio: 'inherit' }).on('exit', ok)));
   let mine = 0, busy = true; const all = Promise.all(kids).then(() => { busy = false; });
-  while (busy && mine < 60) { if (!fs.existsSync(f)) continue; const t = fs.readFileSync(f, 'utf8'); if (fs.existsSync(f)) { fs.writeFileSync(`${f}.ed`, `${t}- hand line ${mine++} here\n`); fs.renameSync(`${f}.ed`, f); } await new Promise((r) => setTimeout(r, 15)); }
+  while (busy && mine < 60) { let t; try { t = fs.readFileSync(f, 'utf8'); } catch { await new Promise((r) => setTimeout(r, 1)); continue; } if (fs.existsSync(f)) { fs.writeFileSync(`${f}.ed`, `${t}- hand line ${mine++} here\n`); fs.renameSync(`${f}.ed`, f); } await new Promise((r) => setTimeout(r, 15)); }
   await all; store.noticeEdits();
   const seen = new Set(store.commits().flatMap((c) => (c.items ?? []).filter((i) => i.op === 'add').map((i) => i.text))), now = new Set(texts('race')), ever = store.commits().flatMap((c) => c.files.map((x) => x.after && store.getObject(x.after))).join('\n');
   assert.ok(mine > 5);

@@ -2,6 +2,11 @@
 
 Newest first. `memtry update` gets the newest version.
 
+## 2.5.2 (2027-01-02)
+
+- On Node 20, setup ends with a clear word when the window goes away between two questions. It used to stop without one.
+- The tests run on a computer that has no agents installed, and on Linux.
+
 ## 2.5.1 (2027-01-01)
 
 - A file or command written to keep a search pattern busy can no longer freeze a scan, a hook or a save. Four patterns could be held up for minutes or longer, by a long name, a long line or comments that never close. Nothing was sent or changed by it.

@@ -1,13 +1,13 @@
 {
   "name": "memtry",
-  "version": "2.5.1",
+  "version": "2.5.2",
   "description": "One brain on your computer that every AI agent shares.",
   "type": "module",
   "bin": { "memtry": "bin/memtry.mjs" },
   "files": ["bin", "src", "web", "README.md", "LICENSE", "NOTICE"],
   "engines": { "node": ">=20" },
   "scripts": {
-    "test": "node --test --test-force-exit --test-timeout=120000 \"test/**/*.test.mjs\"",
+    "test": "node tools/test.mjs",
     "quality": "node test/engine/quality.mjs"
   },
   "keywords": ["mcp", "memory", "context", "claude-code", "codex", "agents", "local-first"],

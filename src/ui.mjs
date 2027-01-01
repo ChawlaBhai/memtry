@@ -51,6 +51,7 @@ export const onStop = (fn) => { stopped = fn; };
 const stop = () => { say(`\n${stopped()}`); process.exit(130); };
 export function ask(question) {
   return new Promise((ok) => {
+    if (process.stdin.readableEnded || process.stdin.destroyed) { process.stdout.write(`${question} `); return ok(null); } // nobody is there any more; Node 20 would wait without a word
     const r = readline.createInterface({ input: process.stdin, output: process.stdout });
     let done = false;
     r.on('SIGINT', () => { r.close(); stop(); });
