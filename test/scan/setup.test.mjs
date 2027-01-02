@@ -31,7 +31,7 @@ function person({ chats = true } = {}) {
 test('pick some agents, say no to the chats, come back for the rest', async () => {
   const p = person();
   const a = await p.run([], ['9', '1 3', 'n']);
-  assert.equal(a.rc, 0, a.out); assert.match(a.out, /numbers from 1 to 3/); assert.match(a.out, /Not connected: Cursor\. Any time: .*(?:memtry|get) connect cursor/);
+  assert.equal(a.rc, 0, a.out); assert.match(a.out, /numbers from 1 to 3/); assert.match(a.out, /Not connected: Cursor\. Any time: .*(?:memtry|memtry-cli) connect cursor/);
   assert.ok(p.has('.claude.json') && p.has('.kiro/settings/mcp.json') && !p.has('.cursor/mcp.json'));
   const skip = await p.run([], ['']); assert.match(skip.out, /Not done yet: connect Cursor, and find your projects in 3 old chats/); assert.equal(skip.asked, 1);
   const b = await p.run([], ['y', 'y', 'y', ...SKIP, 'y', 'n', 'n', 'y', '']);
@@ -43,7 +43,7 @@ test('pick some agents, say no to the chats, come back for the rest', async () =
 test('Ctrl+C says what is done, and the next run goes on from there', async () => {
   const p = person();
   const a = await p.run([], [CTRL_C]); assert.equal(a.rc, 130); assert.match(a.out, /Stopped\. Nothing was changed\./); assert.ok(!p.has('.claude.json'));
-  const b = await p.run([], ['1', CTRL_C]); assert.equal(b.rc, 130); assert.match(b.out, /Done so far: Claude Code is connected\. Run .*(?:memtry|get) again for the rest/); assert.ok(p.has('.claude.json'));
+  const b = await p.run([], ['1', CTRL_C]); assert.equal(b.rc, 130); assert.match(b.out, /Done so far: Claude Code is connected\. Run .*(?:memtry|memtry-cli) again for the rest/); assert.ok(p.has('.claude.json'));
   const c = await p.run([], ['n', 'y', ...SKIP, 'y', 'n', CTRL_C]); assert.match(c.out, /Connected already: Claude Code/); assert.match(c.out, /Done so far: 1 project from your chats/);
   assert.match(p.m('inbox').out, /pnpm|Postgres|15 January/);
 });
@@ -54,7 +54,7 @@ test('the first scan offers what the person laid down, and a yes makes it known'
   for (const t of ['Always use pnpm', 'We decided to use Postgres', 'The launch is on 15 January 2027']) assert.ok(a.out.includes(t), t);
   assert.doesNotMatch(a.out, /Make the header sticky"?\s.*Save it/); assert.equal((a.out.match(/ {2}Saved\./g) ?? []).length, 3, a.out);
   const s = p.m('show', 'kestrel').out; assert.match(s, /never npm/); assert.match(s, /Postgres/); assert.match(s, /15 January/);
-  const q = person(); assert.match(q.m('--yes').out, /3 things you laid down in old chats wait for your yes: .*(?:memtry|get) inbox/);
+  const q = person(); assert.match(q.m('--yes').out, /3 things you laid down in old chats wait for your yes: .*(?:memtry|memtry-cli) inbox/);
 });
 
 test('without an agent the terminal asks the same five questions, before it reads', async () => {
@@ -79,7 +79,7 @@ test('typos are told, never acted on', () => {
   const no = (re, ...a) => { const r = p.m(...a); assert.equal(r.rc, 1, a.join(' ')); assert.match(r.out, re, a.join(' ')); assert.doesNotMatch(r.out, /undefined|ERR_|at .*\.mjs/); };
   no(/no repo called "nope".*--new/, 'remember', 'The site runs on port 4000', '--repo', 'nope'); no(/Did you mean --repo/, 'remember', 'The site runs on port 4000', '--reop', 'you');
   no(/too little/, 'remember', '?'); no(/too little/, 'remember', 'ok'); no(/needs something after it/, 'remember', 'The site runs on port 4000', '--repo'); no(/twice/, 'recall', 'the port', '--repo', 'you', '--repo', 'you');
-  no(/not a port/, 'open', '--port=abc'); no(/not a port/, 'open', '--port', '99999'); no(/Say which change: .*(?:memtry|get) diff/, 'diff'); no(/not a number/, 'log', '--limit', 'many');
+  no(/not a port/, 'open', '--port=abc'); no(/not a port/, 'open', '--port', '99999'); no(/Say which change: .*(?:memtry|memtry-cli) diff/, 'diff'); no(/not a number/, 'log', '--limit', 'many');
   assert.deepEqual(repos(), before); assert.doesNotMatch(p.m('show', 'you').out, /4000/);
   assert.equal(p.m('remember', 'The site runs on port 4000', '--repo', 'nope', '--new').rc, 0); assert.ok(repos().includes('nope')); no(/Did you mean nope/, 'show', 'nopee');
 });

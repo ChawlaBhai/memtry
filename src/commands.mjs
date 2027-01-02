@@ -1,5 +1,5 @@
 // What a person types. Every command ends with one clear next step, or none.
-import { INSTALL, ON_NPM, RUN, exact, latest, newer } from './origin.mjs';
+import { INSTALL, RUN, fromSite, exact, latest, newer } from './origin.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -386,7 +386,7 @@ const C = {
   async uninstall(o) {
     const c = await connects(), v = await import('./vault.mjs'), { today } = await import('./md.mjs'), h = store.home(), there = fs.existsSync(h);
     const on = c.agents().filter((a) => a.connected || a.known), kept = store.exists() ? v.list().filter((x) => x.kept) : [], box = v.keychain() ?? 'keychain';
-    const line = 'npm uninstall -g memtry';
+    const line = 'npm uninstall -g memtry-cli memtry'; // the second name is what the package from our site was called
     if (!on.length && !there) { tell(`Memtry is not set up on this computer, so there is nothing to take out. If you installed the command: ${line}`); return 0; }
     ui.title('Uninstall Memtry');
     say(on.length ? `  Disconnect ${on.map((a) => a.name).join(', ')}, and put their settings back as they were.` : '  No agent is connected.');
@@ -822,7 +822,7 @@ const C = {
     if (newer(v, version()) <= 0) { const r = installApp(); say(`You have the newest Memtry, ${version()}.${r.changed ? ' Your agents now use it too.' : ''}`); return 0; }
     say(`Getting Memtry ${v}...`);
     let what = exact(v), tmp = null;
-    if (!ON_NPM) { // from the site: the file must be the one the site names, before anything of it runs. npm checks its own.
+    if (fromSite()) { // from the site: the file must be the one the site names, before anything of it runs. npm checks its own.
       if (!l.sha256) throw fail(`The site names no SHA-256 for Memtry ${v}, so nothing was installed. Try again later.`);
       let file = null;
       try { const r = await fetch(what, { signal: AbortSignal.timeout(120_000) }); if (r.ok) file = Buffer.from(await r.arrayBuffer()); } catch {}

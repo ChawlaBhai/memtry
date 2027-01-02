@@ -19,7 +19,7 @@ Memtry is a small program that remembers for all of them. It learns your project
 ## Install
 
 ```
-npx https://memtry.vercel.app/get
+npx memtry-cli
 ```
 
 Node 20 or newer. Built and tested on macOS; it is made to run on Linux too, so tell us if it doesn't. Windows is not tested yet.
@@ -173,12 +173,12 @@ memtry lan off        close it, and take every device out
 - `memtry sync <git address>` keeps the same notes on your other computers through your own private git repo, and from then on by itself a little after each change (`memtry sync --manual` turns that off). The history of changes, the inbox, the vault, kept chats and which agents are connected stay on each computer; `memtry backup` carries those.
 - `memtry` and `memtry doctor` say when the brain last left this computer. If it never did, they say that a dead disk loses everything.
 
-**New Mac or dead disk:** install Node, then `npx https://memtry.vercel.app/get restore-backup <file>`, then `memtry connect`, then add your secrets again with `memtry vault add`. With sync instead of a backup: set up, then `memtry sync <your git address>`.
+**New Mac or dead disk:** install Node, then `npx memtry-cli restore-backup <file>`, then `memtry connect`, then add your secrets again with `memtry vault add`. With sync instead of a backup: set up, then `memtry sync <your git address>`.
 
 ## Update and uninstall
 
-- Memtry never looks for a new version by itself. `memtry update` does: it downloads the file, checks its SHA-256 against the one the site names, and only then installs it. `memtry` shows which version you have and when you last looked.
-- `memtry uninstall` disconnects every agent, asks before it removes secrets from your keychain, and sets your brain aside as `~/.memtry.removed-<date>` unless you type `delete`. Then run `npm uninstall -g memtry`. Don't just delete `~/.memtry` while agents are connected.
+- Memtry never looks for a new version by itself. `memtry update` does: it asks npm for the newest one, and npm checks the file before it is installed. `memtry` shows which version you have and when you last looked.
+- `memtry uninstall` disconnects every agent, asks before it removes secrets from your keychain, and sets your brain aside as `~/.memtry.removed-<date>` unless you type `delete`. Then run `npm uninstall -g memtry-cli memtry`. Don't just delete `~/.memtry` while agents are connected.
 
 ## Privacy
 

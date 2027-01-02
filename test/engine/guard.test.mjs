@@ -73,6 +73,17 @@ test('a settings file that cannot be read is kept, said, and the brain goes on',
   const fresh = computer(); fresh.m('--yes'); assert.doesNotMatch(fresh.m().out + fresh.m('doctor').out, /settings file/);
 });
 
+test('update asks npm for memtry-cli', async () => {
+  const mine = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')), asked = [];
+  assert.equal(mine.name, 'memtry-cli'); assert.deepEqual(Object.keys(mine.bin), ['memtry'], 'npx memtry-cli runs the one command there is');
+  const npm = http.createServer((q, r) => { asked.push(q.url); r.end(JSON.stringify({ version: mine.version })); });
+  await new Promise((ok) => npm.listen(0, '127.0.0.1', ok));
+  try {
+    const c = computer({ npm_config_registry: `http://127.0.0.1:${npm.address().port}/` }); c.m('--yes');
+    const r = await c.later('update'); assert.equal(r.rc, 0, r.out); assert.match(r.out, /You have the newest Memtry/); assert.deepEqual(asked, ['/memtry-cli/latest']);
+  } finally { npm.close(); }
+});
+
 test('the installed version is shown with the day update last looked, and update checks the file it gets', async () => {
   const mine = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version, file = Buffer.from('not really a package');
   let answer = { version: mine }, asked = 0;

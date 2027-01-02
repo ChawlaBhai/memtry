@@ -86,7 +86,7 @@ test('the planted key is nowhere, orders in papers are only text, and no project
 test('answers lead to a second look and an honest end', async () => {
   let t = await on({ action: 'done', id: 'questions', summary: 'Old schools keep 19.' }); assert.match(t, /second look/i);
   for (let i = 0; i < 20; i++) { t = await on({ action: 'next' }); const id = idIn(t); if (!id) break; assert.match(t, /second look/); assert.match(t, /Old schools keep 19/); t = await on({ action: 'done', id, summary: 'nothing more' }); if (/Onboarding is done/.test(t)) break; }
-  assert.match(t, /Onboarding is done for 6 projects/); assert.match(t, /of 100/); assert.match(t, /Still unknown:/); assert.match(t, /(?:memtry|\/get) open/); assert.match(t, /runs by itself/);
+  assert.match(t, /Onboarding is done for 6 projects/); assert.match(t, /of 100/); assert.match(t, /Still unknown:/); assert.match(t, /memtry(?:-cli)? open/); assert.match(t, /runs by itself/);
   assert.equal(B.stage(), 'done'); assert.equal(O.progressLine(), '');
 });
 

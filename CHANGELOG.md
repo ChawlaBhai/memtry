@@ -2,6 +2,10 @@
 
 Newest first. `memtry update` gets the newest version.
 
+## 2.5.3 (2027-01-02)
+
+- Memtry is on npm. Install it with `npx memtry-cli`; the command you type afterwards is still `memtry`. Your own copy moves over by itself with `memtry update`.
+
 ## 2.5.2 (2027-01-02)
 
 - On Node 20, setup ends with a clear word when the window goes away between two questions. It used to stop without one.
